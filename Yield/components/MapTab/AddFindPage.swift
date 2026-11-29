@@ -27,7 +27,7 @@ struct SpeciesRowCard: View {
     }
 }
 
-struct AddSightingPage: View {
+struct AddFindPage: View {
     @Environment(LocationManager.self) private var location
     @Environment(\.dismiss) private var dismiss
 
@@ -75,7 +75,7 @@ struct AddSightingPage: View {
         .navigationDestination(item: $selected) {
             species in
             
-            SightingInputPage(species: species) {
+            FindInputPage(species: species) {
                 amount in
                 
                 onSave(species, amount)
@@ -102,7 +102,7 @@ struct AddSightingPage: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Add sighting")
+            Text("Add find")
                 .font(.besleyMedium(Font.title))
                 .foregroundStyle(Color.textPrimary)
             Text(spotName)
@@ -140,7 +140,9 @@ struct AddSightingPage: View {
     }
 }
 
-struct SightingInputPage: View {
+struct FindInputPage: View {
+    @Environment(\.dismiss) private var dismiss
+    
     @State private var amount: Int = 1
     @FocusState private var focused: Bool
     
@@ -201,8 +203,9 @@ struct SightingInputPage: View {
 
             Button {
                 onSave(amount)
+                dismiss()
             } label: {
-                Text("Save sighting")
+                Text("Save find")
                     .font(.manropeBold(Font.body))
                     .foregroundStyle(Color.surface)
                     .frame(maxWidth: .infinity)

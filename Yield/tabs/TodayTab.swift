@@ -5,6 +5,7 @@ struct TodayTab: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Size.large) {
                 ConditionsCard()
+                NearbySpotsCard()
                 LikelyToday()
             }
             .padding(.vertical, Size.pagePadding)

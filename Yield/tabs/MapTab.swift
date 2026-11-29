@@ -20,7 +20,7 @@ struct MapTab: View {
                 .navigationDestination(item: $addingTo) {
                     spot in
 
-                    AddSightingPage(spotName: spot.name) {
+                    AddFindPage(spotName: spot.name) {
                         species, amount in
 
                         Task {
@@ -198,7 +198,7 @@ struct MapTab: View {
         }
         newName = ""
 
-        await store.add(name, coordinate)
+        await store.add(name, at: coordinate)
     }
     
     private func cancelNothing() {

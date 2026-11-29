@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 struct Reliability {
     static let minimumDays = 3
@@ -19,6 +20,12 @@ struct Reliability {
     }
 }
 
+struct TimingWindow {
+    let start: Int
+    let end: Int
+    let years: Int
+}
+
 struct SpeciesReliability: Identifiable {
     let speciesId: Int
     let name: String
@@ -30,127 +37,25 @@ struct SpeciesReliability: Identifiable {
     var id: Int { speciesId }
 }
 
-func reliability(
-    speciesId: Int,
-    domain: String,
-    visits: [Visit],
-    finds: [Find],
-    phenology: [Int: Double]? = nil,
-    minPhenology: Double = 0.2
-) -> Reliability {
-    let relevant = visits.filter {
-        $0.domains.split(separator: ",").map(String.init).contains(domain)
-    }
-    
-    let foundVisitIds = Set(
-        finds
-            .filter { $0.speciesId == speciesId }
-            .map { $0.visitId }
-    )
-    
-    let days = Dictionary(grouping: relevant) {
-        Calendar.current.startOfDay(for: $0.date)
-    }
-    
-    var found = 0
-    var total = 0
-    var foundWeight = 0.0
-    var totalWeight = 0.0
-    
-    for dayVisits in days.values {
-        let hasFind = dayVisits.contains {
-            visit in
-            
-            guard let id = visit.id else {
-                return false
-            }
-            return foundVisitIds.contains(id)
-        }
-        
-        if hasFind {
-            found += 1
-            total += 1
-            foundWeight += 1
-            totalWeight += 1
-            continue
-        }
-        
-        var weight = 1.0
-        if let phenology {
-            weight = dayVisits.map { phenology[currentWeek($0.date)] ?? 0 }.max() ?? 0
-        }
-        if weight < minPhenology {
-            continue
-        }
-        
-        total += 1
-        totalWeight += weight
-    }
-    
-    return Reliability(
-        found: found,
-        total: total,
-        foundWeight: foundWeight,
-        totalWeight: totalWeight
-    )
+func dayOfYear(_ date: Date) -> Int {
+    return Calendar.current.ordinality(
+        of: .day,
+        in: .year,
+        for: date
+    ) ?? 1
 }
 
-func speciesReliabilities(
-    visits: [Visit],
-    finds: [Find],
-    phenology: [Int: [Int: Double]] = [:]
-) -> [SpeciesReliability] {
-    let visitIds = Set(visits.compactMap { $0.id })
-    let spotFinds = finds.filter { visitIds.contains($0.visitId) }
-    let bySpecies = Dictionary(grouping: spotFinds) { $0.speciesId }
-    
-    return bySpecies.compactMap {
-        (speciesId, group) in
-        
-        guard let first = group.first else {
-            return nil
-        }
-        
-        let amount = typicalAmount(
-            speciesId: speciesId,
-            visits: visits,
-            finds: spotFinds
-        )
-        
-        let timing = timingWindow(
-            speciesId: speciesId,
-            visits: visits,
-            finds: spotFinds
-        )
-        
-        let stats = reliability(
-            speciesId: speciesId,
-            domain: first.speciesDomain,
-            visits: visits,
-            finds: spotFinds,
-            phenology: phenology[speciesId]
-        )
-        
-        return SpeciesReliability(
-            speciesId: speciesId,
-            name: first.speciesName,
-            domain: first.speciesDomain,
-            reliability: stats,
-            typicalAmount: amount,
-            timing: timing
-        )
-    }
-    .sorted {
-        first, second in
+func dayLabel(_ day: Int) -> String {
+    let start = Calendar.current.date(from: DateComponents(year: 2025, month: 1, day: 1))!
+    let date = Calendar.current.date(byAdding: .day, value: day - 1, to: start)!
+    return date.formatted(.dateTime.month(.abbreviated).day())
+}
 
-        if first.reliability.score != second.reliability.score {
-            return first.reliability.score > second.reliability.score
-        }
-        if first.reliability.total != second.reliability.total {
-            return first.reliability.total > second.reliability.total
-        }
-        return first.name < second.name
+func median(_ num: [Int]) -> Int? {
+    guard !num.isEmpty else {
+        return nil
     }
+    return num.sorted()[num.count / 2]
 }
 
 func typicalAmount(
@@ -176,33 +81,6 @@ func typicalAmount(
     }
     
     return perDay.isEmpty ? nil : perDay.sorted()[perDay.count / 2]
-}
-
-struct TimingWindow {
-    let start: Int
-    let end: Int
-    let years: Int
-}
-
-func dayOfYear(_ date: Date) -> Int {
-    return Calendar.current.ordinality(
-        of: .day,
-        in: .year,
-        for: date
-    ) ?? 1
-}
-
-func dayLabel(_ day: Int) -> String {
-    let start = Calendar.current.date(from: DateComponents(year: 2025, month: 1, day: 1))!
-    let date = Calendar.current.date(byAdding: .day, value: day - 1, to: start)!
-    return date.formatted(.dateTime.month(.abbreviated).day())
-}
-
-func median(_ num: [Int]) -> Int? {
-    guard !num.isEmpty else {
-        return nil
-    }
-    return num.sorted()[num.count / 2]
 }
 
 func timingWindow(
@@ -257,6 +135,148 @@ func wilsonInterval(
     let margin = zScore * sqrt(probability * (1 - probability) / trials + zSqrd / (4 * trials * trials)) / denominator
     
     return (max(0, center - margin), min (1, center + margin))
+}
+
+func reliability(
+    speciesId: Int,
+    domain: String,
+    visits: [Visit],
+    finds: [Find],
+    phenology: [Int: Double]? = nil,
+    minPhenology: Double = 0.2,
+    window: TimingWindow? = nil,
+    windowMargin: Int = 21
+) -> Reliability {
+    let relevant = visits.filter {
+        $0.domains.split(separator: ",").map(String.init).contains(domain)
+    }
+    
+    let foundVisitIds = Set(
+        finds
+            .filter { $0.speciesId == speciesId }
+            .map { $0.visitId }
+    )
+    
+    let days = Dictionary(grouping: relevant) {
+        Calendar.current.startOfDay(for: $0.date)
+    }
+    
+    var found = 0
+    var total = 0
+    var foundWeight = 0.0
+    var totalWeight = 0.0
+    
+    for (date, dayVisits) in days {
+        let hasFind = dayVisits.contains {
+            visit in
+            
+            guard let id = visit.id else {
+                return false
+            }
+            return foundVisitIds.contains(id)
+        }
+        
+        if hasFind {
+            found += 1
+            total += 1
+            foundWeight += 1
+            totalWeight += 1
+            continue
+        }
+        
+        var weight = 1.0
+        if let phenology {
+            weight = dayVisits.map { phenology[currentWeek($0.date)] ?? 0 }.max() ?? 0
+        } else if let window, window.years >= 2 {
+            let day = dayOfYear(date)
+            let inWindow = day >= window.start - windowMargin && day <= window.end + windowMargin
+            weight = inWindow ? 1 : 0
+        }
+        if weight < minPhenology {
+            continue
+        }
+        
+        total += 1
+        totalWeight += weight
+    }
+    
+    return Reliability(
+        found: found,
+        total: total,
+        foundWeight: foundWeight,
+        totalWeight: totalWeight
+    )
+}
+
+func speciesReliabilities(
+    visits: [Visit],
+    finds: [Find],
+    phenology: [Int: [Int: Double]] = [:]
+) -> [SpeciesReliability] {
+    let visitIds = Set(visits.compactMap { $0.id })
+    let spotFinds = finds.filter { visitIds.contains($0.visitId) }
+    let bySpecies = Dictionary(grouping: spotFinds) { $0.speciesId }
+    
+    return bySpecies.compactMap {
+        (speciesId, group) in
+        
+        guard let first = group.first else {
+            return nil
+        }
+        
+        let amount = typicalAmount(
+            speciesId: speciesId,
+            visits: visits,
+            finds: spotFinds
+        )
+        
+        let timing = timingWindow(
+            speciesId: speciesId,
+            visits: visits,
+            finds: spotFinds
+        )
+        
+        let stats = reliability(
+            speciesId: speciesId,
+            domain: first.speciesDomain,
+            visits: visits,
+            finds: spotFinds,
+            phenology: phenology[speciesId],
+            window: timing
+        )
+        
+        return SpeciesReliability(
+            speciesId: speciesId,
+            name: first.speciesName,
+            domain: first.speciesDomain,
+            reliability: stats,
+            typicalAmount: amount,
+            timing: timing,
+        )
+    }
+    .sorted {
+        first, second in
+
+        if first.reliability.score != second.reliability.score {
+            return first.reliability.score > second.reliability.score
+        }
+        if first.reliability.total != second.reliability.total {
+            return first.reliability.total > second.reliability.total
+        }
+        return first.name < second.name
+    }
+}
+
+func nearestSpots(
+    _ spots: [Spot],
+    to coordinate: CLLocationCoordinate2D,
+    limit: Int = 5
+) -> [Spot] {
+    let here = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    
+    return Array(spots.sorted {
+        here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude))
+    }.prefix(limit))
 }
 
 #if DEBUG
@@ -332,5 +352,12 @@ func checkReliability() {
     print(wilsonInterval(successes: 9, trials: 9))
     print(wilsonInterval(successes: 2, trials: 4))
     print(wilsonInterval(successes: 0, trials: 0))
+    let spots = [
+        Spot(id: 1, name: "Far", latitude: 45.0, longitude: -79.0, createdAt: .now),
+        Spot(id: 2, name: "Mid", latitude: 43.7, longitude: -80.2, createdAt: .now),
+        Spot(id: 3, name: "Near", latitude: 43.55, longitude: -80.25, createdAt: .now)
+    ]
+    print(nearestSpots(spots, to: CLLocationCoordinate2D(latitude: 43.5448, longitude: -80.2482)).map(\.name))
+    print(nearestSpots(spots, to: CLLocationCoordinate2D(latitude: 43.5448, longitude: -80.2482), limit: 2).map(\.name))
 }
 #endif

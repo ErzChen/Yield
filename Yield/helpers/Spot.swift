@@ -80,7 +80,7 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
         finds = (try? await shared.fetchFinds()) ?? []
     }
 
-    func add(_ name: String, _ coordinate: CLLocationCoordinate2D) async {
+    func add(_ name: String, at coordinate: CLLocationCoordinate2D) async {
         do {
             let newSpot = try await shared.addSpot(name, coordinate)
             spots.append(newSpot)
@@ -155,5 +155,9 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
         }
         
         phenology[spotId] = loaded
+    }
+    
+    func nearby(_ coordinate: CLLocationCoordinate2D, limit: Int = 5) -> [Spot] {
+        return nearestSpots(spots, to: coordinate)
     }
 }

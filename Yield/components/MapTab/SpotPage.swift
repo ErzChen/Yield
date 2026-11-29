@@ -98,9 +98,12 @@ struct SpeciesReliabilityRow: View {
                     .lineHeight(.normal)
 
                 if let timing = row.timing, timing.years >= 2 {
-                    Text("Usually \(dayLabel(timing.start)) – \(dayLabel(timing.end))")
-                        .font(.manropeRegular(Font.label))
-                        .foregroundStyle(Color.textSecondary)
+                    Text(timing.start == timing.end
+                         ? "Usually \(dayLabel(timing.start))"
+                         : "Usually \(dayLabel(timing.start)) – \(dayLabel(timing.end))"
+                    )
+                    .font(.manropeRegular(Font.label))
+                    .foregroundStyle(Color.textSecondary)
                 }
 
                 HStack(spacing: Size.small) {
@@ -128,6 +131,14 @@ struct SpeciesReliabilityRow: View {
         }
         .padding(Size.small)
         .bordered(.background, Radius.tile)
+    }
+    
+    func shiftText(_ shift: Int) -> String? {
+        guard abs(shift) >= 7 else {
+            return nil
+        }
+        
+        return "Peaks \(abs(shift)) days \(shift < 0 ? "earlier" : "later") than regional sightings"
     }
 }
 
@@ -157,7 +168,7 @@ struct SpotPage: View {
                             Text("Reliability")
                                 .font(.besleyMedium(Font.heading))
                                 .foregroundStyle(Color.textPrimary)
-                            InfoButton("Reading the list") {
+                            InfoButton("Reliability cards") {
                                 InfoEntry("Score", "How often this species turns up on a day you look for it.") {
                                     ScoreRing(score: 0.8)
                                 }
