@@ -76,7 +76,7 @@ struct InfoCard<Content: View>: View {
             }
             .padding(Size.extraLarge)
             .frame(maxWidth: Size.infoCardMaxHeight)
-            .bordered(Color.surface, Radius.card)
+            .bordered(.surface, Radius.card)
             .appShadow()
             .padding(Size.pagePadding)
             .scaleEffect(appeared ? 1 : 0.96)

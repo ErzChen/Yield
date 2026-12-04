@@ -80,12 +80,14 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
         finds = (try? await shared.fetchFinds()) ?? []
     }
 
-    func add(_ name: String, at coordinate: CLLocationCoordinate2D) async {
+    @discardableResult func add(_ name: String, at coordinate: CLLocationCoordinate2D) async -> Bool {
         do {
             let newSpot = try await shared.addSpot(name, coordinate)
             spots.append(newSpot)
+            return true
         } catch {
             print("Error creating new spot:", error)
+            return false
         }
     }
     
@@ -103,14 +105,14 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
         return finds.filter { $0.visitId == id }
     }
     
-    func addVisit(
+    @discardableResult func addVisit(
         to spot: Spot,
         domains: String,
         date: Date = .now,
         finds newFinds: [NewFind]
-    ) async {
+    ) async -> Bool {
         guard let spotId = spot.id else {
-            return
+            return false
         }
         do {
             let new = try await shared.addVisit(
@@ -120,9 +122,15 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
                 finds: newFinds
             )
             finds = try await shared.fetchFinds()
-            visits.insert(new, at: 0)
+            if let index = visits.firstIndex(where: { $0.date < new.date }) {
+                visits.insert(new, at: index)
+            } else {
+                visits.append(new)
+            }
+            return true
         } catch {
             print("Error creating visit:", error)
+            return false
         }
     }
     

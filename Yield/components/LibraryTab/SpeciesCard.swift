@@ -2,22 +2,35 @@ import SwiftUI
 import Charts
 
 struct SpeciesPhoto: View {
+    let speciesId: Int
+    var position = 0
     let urlString: String?
+
+    private var localImage: UIImage? {
+        let name = "\(speciesId)_\(position)"
+        let url = Bundle.main.url(forResource: name, withExtension: "avif", subdirectory: "thumbs")
+            ?? Bundle.main.url(forResource: name, withExtension: "avif")
+        return url.flatMap { UIImage(contentsOfFile: $0.path) }
+    }
 
     var body: some View {
         Color.clear
             .overlay {
-                AsyncImage(url: urlString.flatMap(URL.init), transaction: Transaction(animation: Motion.fade)) {
-                    phase in
+                if let localImage {
+                    Image(uiImage: localImage).resizable().scaledToFill()
+                } else {
+                    AsyncImage(url: urlString.flatMap(URL.init), transaction: Transaction(animation: Motion.fade)) {
+                        phase in
 
-                    if let image = phase.image {
-                        image.resizable().scaledToFill().transition(.opacity)
-                    } else {
-                        Color.background
-                            .overlay {
-                                Image(systemName: "photo")
-                                    .foregroundStyle(Color.textSecondary)
-                            }
+                        if let image = phase.image {
+                            image.resizable().scaledToFill().transition(.opacity)
+                        } else {
+                            Color.background
+                                .overlay {
+                                    Image(systemName: "photo")
+                                        .foregroundStyle(Color.textSecondary)
+                                }
+                        }
                     }
                 }
             }
@@ -26,15 +39,16 @@ struct SpeciesPhoto: View {
 }
 
 struct SpeciesCard: View {
+    let speciesId: Int
     let urlString: String?
     let commonName: String
     let sciName: String
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SpeciesPhoto(urlString: urlString)
+            SpeciesPhoto(speciesId: speciesId, urlString: urlString)
                 .aspectRatio(16 / 9, contentMode: .fit)
-
+            
             VStack(alignment: .leading) {
                 Text(commonName)
                     .font(.besleyBold(Font.label))
@@ -226,8 +240,8 @@ struct SpeciesDetailView: View {
 
     private func lookalikeCard(_ lookalike: Lookalike, linked: Bool) -> some View {
         return HStack(alignment: .top) {
-            if linked {
-                SpeciesPhoto(urlString: lookalike.summary?.url)
+            if linked, let summary = lookalike.summary {
+                SpeciesPhoto(speciesId: summary.id, urlString: summary.url)
                     .frame(width: Size.lookalikeThumb, height: Size.lookalikeThumb)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
             }
@@ -374,20 +388,11 @@ struct SpeciesDetailView: View {
                     ForEach(images) {
                         img in
                         
-                        Color.clear.overlay {
-                            AsyncImage(url: URL(string: img.url), transaction: Transaction(animation: Motion.fade)) {
-                                phase in
-                                
-                                if let image = phase.image {
-                                    image.resizable().scaledToFill().transition(.opacity)
-                                } else {
-                                    Color.surface
-                                        .overlay {
-                                            Image(systemName: "photo").foregroundStyle(Color.textSecondary)
-                                        }
-                                }
-                            }
-                        }
+                        SpeciesPhoto(
+                            speciesId: species.id,
+                            position: img.position,
+                            urlString: img.url
+                        )
                         .overlay(alignment: .bottomLeading) {
                             if let credit = img.attribution {
                                 Text(credit)

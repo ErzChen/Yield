@@ -2,6 +2,40 @@ import SwiftUI
 import CoreLocation
 import GRDB
 
+struct Domain: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let image: String
+    let color: Color
+}
+
+let domains: [Domain] = [
+    Domain(
+        id: "fungi",
+        title: "Fungi",
+        image: "domain-fungi",
+        color: Color.Palette.brown
+    ),
+    Domain(
+        id: "plant",
+        title: "Plants",
+        image: "domain-plants",
+        color: Color.Palette.green
+    ),
+    Domain(
+        id: "animal",
+        title: "Animals",
+        image: "domain-animals",
+        color: Color.Palette.lightBrown
+    ),
+    Domain(
+        id: "fish",
+        title: "Fish",
+        image: "domain-fish",
+        color: Color.Palette.darkBrown
+    )
+]
+
 func cellId(_ coord: CLLocationCoordinate2D) -> String {
     let y = Int(floor(coord.latitude * 2))
     let x = Int(floor(coord.longitude * 2))
@@ -93,6 +127,7 @@ struct SpeciesSummary: Identifiable, FetchableRecord, Decodable, Hashable {
 
 struct SpeciesImage: Identifiable, FetchableRecord, Decodable {
     var id: String { url }
+    let position: Int
     let url: String
     let attribution: String?
     let license: String?
@@ -255,9 +290,9 @@ extension SpeciesDatabase {
                 db in
                 
                 try SpeciesImage.fetchAll(db, sql: """
-                    SELECT url, attribution, license 
+                    SELECT position, url, attribution, license 
                     FROM species_image 
-                    WHERE species_id = ? ORDER BY position LIMIT 5
+                    WHERE species_id = ? ORDER BY position LIMIT 3
                 """, arguments: [speciesId])
             })
         } catch {

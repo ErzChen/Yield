@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 
+// Spots
 struct Reliability {
     static let minimumDays = 3
     
@@ -277,6 +278,66 @@ func nearestSpots(
     return Array(spots.sorted {
         here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude))
     }.prefix(limit))
+}
+
+// Insights
+struct MonthCount: Identifiable {
+    let month: Int
+    let domain: String
+    let days: Int
+    
+    var id: String { "\(month)-\(domain)" }
+}
+
+private struct FindDay: Hashable {
+    let spotId: Int64
+    let day: Date
+    let domain: String
+}
+
+func findDaysByMonth(visits: [Visit], finds: [Find]) -> [MonthCount] {
+    let visitById = Dictionary(
+        uniqueKeysWithValues: visits.compactMap {
+            visit in
+            
+            visit.id.map { ($0, visit) }
+        }
+    )
+    
+    let findDays: Set<FindDay> = Set(
+        finds.compactMap {
+            find in
+            
+            guard let visit = visitById[find.visitId] else {
+                return nil
+            }
+            return FindDay(
+                spotId: visit.spotId,
+                day: Calendar.current.startOfDay(for: visit.date),
+                domain: find.speciesDomain
+            )
+        }
+    )
+    
+    let daysByMonth = Dictionary(grouping: findDays) {
+        Calendar.current.component(.month, from: $0.day)
+    }
+    
+    var result: [MonthCount] = []
+    
+    for (month, days) in daysByMonth {
+        let daysByDomain = Dictionary(grouping: days, by: \.domain)
+        
+        for (domain, days) in daysByDomain {
+            result.append(MonthCount(month: month, domain: domain, days: days.count))
+        }
+    }
+    
+    return result
+}
+
+func monthLetter(_ month: Int) -> String {
+    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]
 }
 
 #if DEBUG

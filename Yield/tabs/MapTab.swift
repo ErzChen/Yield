@@ -4,6 +4,8 @@ import MapKit
 struct MapTab: View {
     @Environment(LocationManager.self) private var location
     @Environment(SpotStore.self) private var store
+    @Environment(BannerCenter.self) private var banners
+    
     @State private var newName = ""
     @State private var pendingCoordinate: CLLocationCoordinate2D?
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
@@ -12,6 +14,7 @@ struct MapTab: View {
     @State private var logging: Spot?
     @State private var checkingNothing: Spot?
     @State private var openedSpot: Spot?
+    @State private var isSaving = false
     
     var body: some View {
         NavigationStack {
@@ -24,7 +27,7 @@ struct MapTab: View {
                         species, amount in
 
                         Task {
-                            await store.addVisit(
+                            let saved = await store.addVisit(
                                 to: spot,
                                 domains: species.domain,
                                 finds: [NewFind(
@@ -34,6 +37,8 @@ struct MapTab: View {
                                     amount: amount
                                 )]
                             )
+                            
+                            banners.show(saved ? "Visit saved" : "Save failed", style: saved ? BannerStyle.success : BannerStyle.failure)
                         }
                     }
                 }
@@ -117,6 +122,7 @@ struct MapTab: View {
                 )
             } else if let spot = checkingNothing {
                 CheckedNothingModal(
+                    isSaving: isSaving,
                     onSave: {
                         domains in
                         
@@ -128,7 +134,8 @@ struct MapTab: View {
                 )
             } else if pendingCoordinate != nil {
                 SaveSpotModal(
-                    name: newName,
+                    name: $newName,
+                    isSaving: isSaving,
                     onSave: {
                         Task {
                             await saveSpot()
@@ -186,19 +193,23 @@ struct MapTab: View {
     }
 
     private func saveSpot() async {
-        guard let coordinate = pendingCoordinate else {
+        guard let coordinate = pendingCoordinate, !isSaving else {
             return
         }
 
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? "Unnamed spot" : trimmed
-
-        withAnimation(Motion.panel) {
-            pendingCoordinate = nil
+        
+        isSaving = true
+        let saved = await store.add(name, at: coordinate)
+        isSaving = false
+        banners.show(saved ? "Spot pinned" : "Save failed", style: saved ? BannerStyle.success : BannerStyle.failure)
+        if saved {
+            withAnimation(Motion.panel) {
+                pendingCoordinate = nil
+            }
+            newName = ""
         }
-        newName = ""
-
-        await store.add(name, at: coordinate)
     }
     
     private func cancelNothing() {
@@ -208,11 +219,15 @@ struct MapTab: View {
     }
     
     private func saveNothing(for spot: Spot, domains: Set<String>) async {
-        withAnimation(Motion.panel) {
-            checkingNothing = nil
-            selectedSpot = spot
+        isSaving = true
+        let saved = await store.addVisit(to: spot, domains: domains.sorted().joined(separator: ","), finds: [])
+        isSaving = false
+        banners.show(saved ? "Visit saved" : "Save failed", style: saved ? BannerStyle.success : BannerStyle.failure)
+        if saved {
+            withAnimation(Motion.panel) {
+                checkingNothing = nil
+                selectedSpot = spot
+            }
         }
-        
-        await store.addVisit(to: spot, domains: domains.sorted().joined(separator: ","), finds: [])
     }
 }

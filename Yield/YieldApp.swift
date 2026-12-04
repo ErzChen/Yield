@@ -4,12 +4,14 @@ import SwiftUI
 struct YieldApp: App {
     @State private var location = LocationManager()
     @State private var store = SpotStore()
+    @State private var banners = BannerCenter()
     
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(location)
                 .environment(store)
+                .environment(banners)
         }
     }
 }
@@ -17,15 +19,19 @@ struct YieldApp: App {
 struct RootView: View {
     @Environment(LocationManager.self) private var location
     @Environment(SpotStore.self) private var store
+    @Environment(BannerCenter.self) private var banners
     
-    @State private var currentTab = "Spots"
+    @State private var currentTab = "Entry"
 
     var body: some View {
         VStack(spacing: 0) {
             Group {
                 switch currentTab {
                 case "Today": TodayTab()
+                case "Insights" : InsightsTab()
                 case "Library": LibraryTab()
+                case "You": YouTab()
+                case "Entry": EntryTab()
                 case "Spots": MapTab()
                 default: TodayTab()
                 }
@@ -33,11 +39,19 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             NavBar(currentTab: $currentTab, onAction: {
-                _ in
+                title in
                 
-                currentTab = "Spots"
+                currentTab = title
             })
         }
+        .overlay(alignment: .top) {
+            if let banner = banners.current {
+                BannerView(banner: banner)
+                    .padding(Size.pagePadding)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.panel, value: banners.current?.id)
         .background(Color.background)
         .task {
             #if DEBUG
@@ -49,6 +63,10 @@ struct RootView: View {
             if Debug.loadSampleData, let coordinate = location.coordinate {
                 await addSampleData(to: store, at: coordinate)
             }
+            let counts = findDaysByMonth(visits: store.visits, finds: store.finds)
+            for row in counts.sorted(by: { ($0.month, $0.domain) < ($1.month, $1.domain) }) {
+                print(row.month, row.domain, row.days)
+            }
             #endif
         }
     }
@@ -58,4 +76,5 @@ struct RootView: View {
     RootView()
         .environment(LocationManager())
         .environment(SpotStore())
+        .environment(BannerCenter())
 }

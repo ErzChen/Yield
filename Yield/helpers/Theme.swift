@@ -37,7 +37,6 @@ struct CardModifier: ViewModifier {
             .padding(Size.large)
             .frame(maxWidth: .infinity)
             .bordered(.surface, Radius.card)
-            .padding(.horizontal, Size.large)
     }
 }
 
@@ -117,19 +116,6 @@ enum Size {
     static let conditionsMinHeight: CGFloat = 80
     static let conditionsValueMinHeight: CGFloat = 32
     
-    // Map Tab
-    static let speciesThumb: CGFloat = 48
-    static let stepperFieldWidth: CGFloat = 72
-    static let logButtonWidth: CGFloat = 80
-    static let amountColumn: CGFloat = 44
-    static let scoreColumn: CGFloat = 44
-    static let ringSize: CGFloat = 52
-    static let ringInset: CGFloat = 8
-    static let barHeight: CGFloat = 8
-    static let dayDot: CGFloat = 8
-    static let spotModalMaxHeight: CGFloat = 300
-    
-    
     // Library Tab
     static let domainHeight: CGFloat = 180
     static let detailImage: CGFloat = 260
@@ -146,10 +132,26 @@ enum Size {
     static let pagePadding: CGFloat = large
     static let handleWidth: CGFloat = 56
     static let iconBox: CGFloat = 28
+    
+    // Entry Tab
+    static let dropdownMaxHeight: CGFloat = 220
+    
+    // Map Tab
+    static let speciesThumb: CGFloat = 48
+    static let stepperFieldWidth: CGFloat = 72
+    static let logButtonWidth: CGFloat = 80
+    static let amountColumn: CGFloat = 44
+    static let scoreColumn: CGFloat = 44
+    static let ringSize: CGFloat = 52
+    static let ringInset: CGFloat = 8
+    static let barHeight: CGFloat = 8
+    static let dayDot: CGFloat = 8
+    static let spotModalMaxHeight: CGFloat = 300
 }
 
 enum Motion {
     static let spring = Animation.spring(duration: 0.4, bounce: 0)
+    static let fastSpring = Animation.spring(duration: 0.1, bounce: 0)
     static let fastFade = Animation.easeOut(duration: 0.15)
     static let fade = Animation.easeOut(duration: 0.2)
     static let panel = Animation.spring(duration: 0.35)

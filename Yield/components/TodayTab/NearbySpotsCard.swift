@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct NearbySpotsRow: View {
+struct SpotsRow: View {
     @Environment(SpotStore.self) private var store
     
     let spot: Spot
@@ -49,7 +49,7 @@ struct NearbySpotsCard: View {
                     .foregroundStyle(Color.textPrimary)
                 ForEach(spots) {
                     spot in
-                    NearbySpotsRow(spot: spot)
+                    SpotsRow(spot: spot)
                 }
             }
             .cardStyle()

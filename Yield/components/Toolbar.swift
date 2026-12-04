@@ -12,7 +12,6 @@ struct DismissButton: ToolbarContent {
                     .font(.system(size: Size.iconInline, weight: .bold))
                     .foregroundStyle(Color.textPrimary)
             }
-            .tint(Color.surface)
         }
     }
 }

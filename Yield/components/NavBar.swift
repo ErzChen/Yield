@@ -31,6 +31,7 @@ struct NavBar: View {
                 }
                 .padding(.top, Size.small)
             }
+            .allowsHitTesting(false)
             .clipped()
             .ignoresSafeArea(edges: .bottom)
         }

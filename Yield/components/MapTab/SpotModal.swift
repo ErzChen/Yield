@@ -117,7 +117,7 @@ struct DomainChips: View {
                 .foregroundStyle(isSelected ? Color.surface : Color.textPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: Size.tapTarget)
-                .bordered(isSelected ? Color.accent : Color.background, Radius.tile)
+                .bordered(isSelected ? .accent : .background, Radius.tile)
         }
     }
 }
@@ -290,8 +290,9 @@ struct LogChoiceModal: View {
 
 struct SaveSpotModal: View {
     @FocusState private var focused: Bool
-    @State var name: String
+    @Binding var name: String
     
+    let isSaving: Bool
     let onSave: () -> Void
     let onCancel: () -> Void
 
@@ -322,6 +323,8 @@ struct SaveSpotModal: View {
                             .fill(Color.accent)
                     }
             }
+            .disabled(isSaving)
+            .opacity(isSaving ? 0.4 : 1)
         }
         .onAppear { focused = true }
     }
@@ -330,6 +333,7 @@ struct SaveSpotModal: View {
 struct CheckedNothingModal: View {
     @State private var selected: Set<String> = []
     
+    let isSaving: Bool
     let onSave: (Set<String>) -> Void
     let onCancel: () -> Void
     
@@ -358,8 +362,8 @@ struct CheckedNothingModal: View {
                             .fill(Color.accent)
                     }
             }
-            .disabled(selected.isEmpty)
-            .opacity(selected.isEmpty ? 0.4 : 1)
+            .disabled(selected.isEmpty || isSaving)
+            .opacity(selected.isEmpty || isSaving ? 0.4 : 1)
         }
     }
 }

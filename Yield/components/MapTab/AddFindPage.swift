@@ -5,7 +5,7 @@ struct SpeciesRowCard: View {
     
     var body: some View {
         HStack(spacing: Size.medium) {
-            SpeciesPhoto(urlString: species.url)
+            SpeciesPhoto(speciesId: species.id, urlString: species.url)
                 .frame(width: Size.speciesThumb, height: Size.speciesThumb)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
             VStack(alignment: .leading, spacing: 2) {
@@ -144,7 +144,6 @@ struct FindInputPage: View {
     @Environment(\.dismiss) private var dismiss
     
     @State private var amount: Int = 1
-    @FocusState private var focused: Bool
     
     let species: SpeciesSummary
     let onSave: (Int) -> Void
@@ -158,48 +157,12 @@ struct FindInputPage: View {
                     .foregroundStyle(Color.textSecondary)
                 Spacer()
                 HStack(spacing: Size.small) {
-                    Button {
-                        amount -= 1
-                    } label: {
-                        Image(systemName: "minus")
-                            .font(.system(size: Size.iconInline, weight: .semibold))
-                            .frame(width: Size.tapTarget, height: Size.tapTarget)
-                            .background(Color.background)
-                            .clipShape(Circle())
-                            .contentShape(Circle())
-                    }
-                    .disabled(amount <= 1)
-                    .opacity(amount <= 1 ? 0.4 : 1)
-                    
-                    TextField("1", value: $amount, format: .number)
-                        .onChange(of: amount) {
-                            amount = min(max(amount, 1), 999)
-                        }
-                        .focused($focused)
-                        .keyboardType(.numberPad)
-                        .monospacedDigit()
-                        .multilineTextAlignment(.center)
-                        .frame(width: Size.stepperFieldWidth, height: Size.tapTarget)
-                        .bordered(Color.background, Radius.tile)
-                    
-                    Button {
-                        amount += 1
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: Size.iconInline, weight: .semibold))
-                            .frame(width: Size.tapTarget, height: Size.tapTarget)
-                            .background(Color.background)
-                            .clipShape(Circle())
-                            .contentShape(Circle())
-                    }
-                    .disabled(amount >= 999)
-                    .opacity(amount >= 999 ? 0.4 : 1)
+                    AmountStepper(amount: $amount)
                 }
             }
             .padding(Size.medium)
-            .bordered(Color.surface, Radius.card)
+            .bordered(.surface, Radius.card)
             .font(.manropeBold(Font.heading))
-            .foregroundStyle(Color.textPrimary)
 
             Button {
                 onSave(amount)

@@ -8,7 +8,7 @@ struct TodayTab: View {
                 NearbySpotsCard()
                 LikelyToday()
             }
-            .padding(.vertical, Size.pagePadding)
+            .padding(Size.pagePadding)
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)

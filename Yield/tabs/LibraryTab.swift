@@ -1,11 +1,5 @@
 import SwiftUI
 
-struct Domain: Identifiable, Hashable {
-    let id: String
-    let title: String
-    let image: String
-}
-
 struct SearchTrigger: Equatable {
     let query: String
     let domainId: String?
@@ -40,28 +34,11 @@ struct LibraryTab: View {
                     VStack(spacing: Size.medium) {
                         // Opening page content
                         if !isSearching && selectedDomain == nil {
-                            Text("Browse by domain")
-                                .font(.besleyMedium(Font.heading))
-                                .foregroundStyle(Color.textPrimary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            
-                            LazyVGrid(
-                                columns: [
-                                    GridItem(.flexible(), spacing: Size.small),
-                                    GridItem(.flexible(), spacing: Size.small)
-                                ],
-                                spacing: Size.small
-                            ) {
-                                domainCard(Domain(id: "fungi",  title: "Fungi",   image: "domain-fungi"))
-                                domainCard(Domain(id: "plant",  title: "Plants",  image: "domain-plants"))
-                                domainCard(Domain(id: "animal", title: "Animals", image: "domain-animals"))
-                                domainCard(Domain(id: "fish",   title: "Fish",    image: "domain-fish"))
+                            DomainSection {
+                                domain in
+                                
+                                selectedDomain = domain
                             }
-                            
-                            Text("All species")
-                                .font(.besleyMedium(Font.heading))
-                                .foregroundStyle(Color.textPrimary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         
                         // Domain content
@@ -93,6 +70,7 @@ struct LibraryTab: View {
                                 
                                 NavigationLink(value: species) {
                                     SpeciesCard(
+                                        speciesId: species.id,
                                         urlString: species.url,
                                         commonName: species.common_name,
                                         sciName: species.sci_name
@@ -154,43 +132,6 @@ struct LibraryTab: View {
         }
         results = page
         reachedEnd = page.count < pageSize
-    }
-    
-    private func domainCard(_ domain: Domain) -> some View {
-        return Button {
-            selectedDomain = domain
-        } label: {
-            Color.clear
-                .frame(maxWidth: .infinity)
-                .frame(height: Size.domainHeight)
-                .background {
-                    Image(domain.image)
-                        .resizable()
-                        .scaledToFill()
-                }
-                .overlay {
-                    LinearGradient(
-                        colors: [.clear, Color.overlayStrong],
-                        startPoint: .center,
-                        endPoint: .bottom
-                    )
-                }
-                .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading) {
-                        Text(domain.title)
-                            .font(.besleyBold(Font.title))
-                        HStack(spacing: Size.extraSmall) {
-                            Text("Browse")
-                                .font(.manropeBold(Font.label))
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: Font.label, weight: .bold))
-                        }
-                    }
-                    .foregroundStyle(Color.background)
-                    .padding(Size.medium)
-                }
-                .bordered(.clear, Radius.card)
-        }
     }
     
     private var searchBar: some View {
