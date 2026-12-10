@@ -12,9 +12,9 @@ struct NavBar: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
             slot("calendar", "Today", "square.and.pencil", "Entry")
-            slot("chart.xyaxis.line", "Insights", "map", "Spots")
+            slot("chart.xyaxis.line", "Insights", "map", "Map")
             logButton
-            slot("text.book.closed", "Library", "camera", "Photo")
+            slot("text.book.closed", "Library", "camera", "Identify")
             slot("person.crop.circle", "You", "figure.walk", "Trip")
         }
         .padding(.top, Size.small)
@@ -36,6 +36,8 @@ struct NavBar: View {
             .ignoresSafeArea(edges: .bottom)
         }
     }
+    
+    // MARK: Content
 
     private func slot(_ tabSymbol: String, _ tabTitle: String, _ actionSymbol: String, _ actionTitle: String) -> some View {
         ZStack {

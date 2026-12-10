@@ -78,6 +78,16 @@ struct SpeciesDetailView: View {
     @State private var selectedLookalike: SpeciesSummary?
     
     let species: SpeciesSummary
+    
+    private var rangeNote: String {
+        var note = season.radius == 0
+            ? "Based on sightings in your area"
+            : "Based on sightings within roughly \(season.radius * 50)–\(season.radius * 50 + 50) km"
+        if season.totalObs < 10 {
+            note += " (only \(season.totalObs) so far)"
+        }
+        return note
+    }
 
     var body: some View {
         ScrollView {
@@ -127,6 +137,126 @@ struct SpeciesDetailView: View {
                 season = await SpeciesDatabase.shared.seasonCurve(species.id, coord)
             }
             loaded = true
+        }
+    }
+    
+    // MARK: Content
+    
+    private var gallery: some View {
+        Group {
+            if images.isEmpty {
+                Color.surface
+                    .overlay {
+                        Image(systemName: "photo").foregroundStyle(Color.textSecondary)
+                    }
+            } else {
+                TabView {
+                    ForEach(images) {
+                        img in
+                        
+                        SpeciesPhoto(
+                            speciesId: species.id,
+                            position: img.position,
+                            urlString: img.url
+                        )
+                        .overlay(alignment: .bottomLeading) {
+                            if let credit = img.attribution {
+                                Text(credit)
+                                    .font(.manropeRegular(Font.caption))
+                                    .foregroundStyle(Color.surface)
+                                    .padding(Size.small)
+                                    .background(Color.overlay)
+                            }
+                        }
+                    }
+                }
+                .tabViewStyle(.page)
+            }
+        }
+        .frame(height: Size.detailImage)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.card))
+    }
+    
+    private var seasonChart: some View {
+        VStack(alignment: .leading, spacing: Size.small) {
+            Text("When it's in season here")
+                .font(.besleyMedium(Font.heading))
+                .foregroundStyle(Color.textPrimary)
+            if !loaded {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: Size.chart)
+            } else if season.levels.isEmpty {
+                Text("No sightings recorded near you for this species.")
+                    .font(.manropeRegular(Font.bodySmall))
+                    .foregroundStyle(Color.textSecondary)
+            } else {
+                let now = currentWeek()
+                Chart(season.levels) {
+                    level in
+                    
+                    BarMark(
+                        x: .value("Week", level.week),
+                        y: .value("Level", level.phenology)
+                    )
+                    .foregroundStyle(
+                        level.week == now
+                        ? Color.accent
+                        : Color.chartBar
+                    )
+                    RuleMark(x: .value("Current Week", now))
+                        .lineStyle(StrokeStyle(lineWidth: 2))
+                        .foregroundStyle(Color.accent)
+                        .annotation(position: .top, alignment: .center) {
+                            Text("Now")
+                                .font(.manropeBold(Font.caption))
+                                .foregroundStyle(Color.accent)
+                        }
+                }
+                .chartYScale(domain: 0...1)
+                .chartYAxis {
+                    AxisMarks(position: .leading, values: [0.0, 1.0]) {
+                        value in
+                        
+                        AxisGridLine().foregroundStyle(Color.gridLine)
+                        AxisValueLabel {
+                            if let level = value.as(Double.self) {
+                                Text(level >= 1 ? "Peak" : "Low")
+                            }
+                        }
+                        .font(.manropeRegular(Font.caption))
+                        .foregroundStyle(Color.textSecondary)
+                    }
+                }
+                .chartXScale(domain: 1...52)
+                .chartXAxis {
+                    AxisMarks(values: [1, 13, 26, 39]) {
+                        value in
+                        
+                        AxisValueLabel {
+                            if let week = value.as(Int.self) {
+                                switch week {
+                                case 1: Text("Winter")
+                                case 13: Text("Spring")
+                                case 26: Text("Summer")
+                                case 39: Text("Autumn")
+                                default: Text("")
+                                }
+                            }
+                        }
+                        .font(.manropeRegular(Font.caption))
+                        .foregroundStyle(Color.textSecondary)
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
+                            .foregroundStyle(Color.gridLineStrong)
+                        AxisTick(stroke: StrokeStyle(lineWidth: 1))
+                            .foregroundStyle(Color.gridLineStrong)
+                    }
+                }
+                .frame(height: Size.chart)
+
+                Text(rangeNote)
+                    .font(.manropeRegular(Font.bodySmall))
+                    .foregroundStyle(Color.textSecondary)
+            }
         }
     }
     
@@ -281,133 +411,5 @@ struct SpeciesDetailView: View {
         .padding(Size.small)
         .frame(maxWidth: .infinity, alignment: .leading)
         .bordered(.surface, Radius.card)
-    }
-    
-    private var seasonChart: some View {
-        VStack(alignment: .leading, spacing: Size.small) {
-            Text("When it's in season here")
-                .font(.besleyMedium(Font.heading))
-                .foregroundStyle(Color.textPrimary)
-            if !loaded {
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: Size.chart)
-            } else if season.levels.isEmpty {
-                Text("No sightings recorded near you for this species.")
-                    .font(.manropeRegular(Font.bodySmall))
-                    .foregroundStyle(Color.textSecondary)
-            } else {
-                let now = currentWeek()
-                Chart(season.levels) {
-                    level in
-                    
-                    BarMark(
-                        x: .value("Week", level.week),
-                        y: .value("Level", level.phenology)
-                    )
-                    .foregroundStyle(
-                        level.week == now
-                        ? Color.accent
-                        : Color.chartBar
-                    )
-                    RuleMark(x: .value("Current Week", now))
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-                        .foregroundStyle(Color.accent)
-                        .annotation(position: .top, alignment: .center) {
-                            Text("Now")
-                                .font(.manropeBold(Font.caption))
-                                .foregroundStyle(Color.accent)
-                        }
-                }
-                .chartYScale(domain: 0...1)
-                .chartYAxis {
-                    AxisMarks(position: .leading, values: [0.0, 1.0]) {
-                        value in
-                        
-                        AxisGridLine().foregroundStyle(Color.gridLine)
-                        AxisValueLabel {
-                            if let level = value.as(Double.self) {
-                                Text(level >= 1 ? "Peak" : "Low")
-                            }
-                        }
-                        .font(.manropeRegular(Font.caption))
-                        .foregroundStyle(Color.textSecondary)
-                    }
-                }
-                .chartXScale(domain: 1...52)
-                .chartXAxis {
-                    AxisMarks(values: [1, 13, 26, 39]) {
-                        value in
-                        
-                        AxisValueLabel {
-                            if let week = value.as(Int.self) {
-                                switch week {
-                                case 1: Text("Winter")
-                                case 13: Text("Spring")
-                                case 26: Text("Summer")
-                                case 39: Text("Autumn")
-                                default: Text("")
-                                }
-                            }
-                        }
-                        .font(.manropeRegular(Font.caption))
-                        .foregroundStyle(Color.textSecondary)
-                        AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
-                            .foregroundStyle(Color.gridLineStrong)
-                        AxisTick(stroke: StrokeStyle(lineWidth: 1))
-                            .foregroundStyle(Color.gridLineStrong)
-                    }
-                }
-                .frame(height: Size.chart)
-
-                Text(rangeNote)
-                    .font(.manropeRegular(Font.bodySmall))
-                    .foregroundStyle(Color.textSecondary)
-            }
-        }
-    }
-    
-    private var rangeNote: String {
-        var note = season.radius == 0
-            ? "Based on sightings in your area"
-            : "Based on sightings within roughly \(season.radius * 50)–\(season.radius * 50 + 50) km"
-        if season.totalObs < 10 {
-            note += " (only \(season.totalObs) so far)"
-        }
-        return note
-    }
-
-    private var gallery: some View {
-        Group {
-            if images.isEmpty {
-                Color.surface
-                    .overlay {
-                        Image(systemName: "photo").foregroundStyle(Color.textSecondary)
-                    }
-            } else {
-                TabView {
-                    ForEach(images) {
-                        img in
-                        
-                        SpeciesPhoto(
-                            speciesId: species.id,
-                            position: img.position,
-                            urlString: img.url
-                        )
-                        .overlay(alignment: .bottomLeading) {
-                            if let credit = img.attribution {
-                                Text(credit)
-                                    .font(.manropeRegular(Font.caption))
-                                    .foregroundStyle(Color.surface)
-                                    .padding(Size.small)
-                                    .background(Color.overlay)
-                            }
-                        }
-                    }
-                }
-                .tabViewStyle(.page)
-            }
-        }
-        .frame(height: Size.detailImage)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.card))
     }
 }

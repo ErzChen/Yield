@@ -48,7 +48,7 @@ func currentWeek(_ date: Date = .now) -> Int {
     return min(max(calendar.component(.weekOfYear, from: date), 1), 52)
 }
 
-// Setup
+// MARK: Setup
 final class SpeciesDatabase {
     static let shared = SpeciesDatabase()
     static let maxRadius = 2
@@ -67,7 +67,7 @@ final class SpeciesDatabase {
     }
 }
 
-// Today Tab
+// MARK: Today Tab
 struct LikelySpecies: Identifiable, FetchableRecord, Decodable {
     let id: Int
     let common_name: String
@@ -116,7 +116,7 @@ extension SpeciesDatabase {
     }
 }
 
-// Library Tab
+// MARK: Library Tab
 struct SpeciesSummary: Identifiable, FetchableRecord, Decodable, Hashable {
     let id: Int
     let common_name: String
@@ -448,5 +448,24 @@ extension SpeciesDatabase {
             }
         }
         return best
+    }
+}
+
+// MARK: Identify Tab
+extension SpeciesDatabase {
+    func summary(_ id: Int) async -> SpeciesSummary? {
+        guard let queue else {
+            return nil
+        }
+        return try? await queue.read {
+            db in
+
+            try SpeciesSummary.fetchOne(db, sql: """
+                SELECT s.id, s.common_name, s.sci_name, s.domain, i.url
+                FROM species s
+                LEFT JOIN species_image i ON i.species_id = s.id AND i.position = 0
+                WHERE s.id = ?
+            """, arguments: [id])
+        }
     }
 }

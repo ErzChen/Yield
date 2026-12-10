@@ -89,6 +89,8 @@ struct InfoCard<Content: View>: View {
         }
     }
     
+    // MARK: Content
+    
     private var entries: some View {
         VStack(alignment: .leading, spacing: Size.extraLarge) {
             content

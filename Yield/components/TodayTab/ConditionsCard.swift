@@ -47,6 +47,8 @@ struct ConditionsCard: View {
             }
     }
     
+    // MARK: Content
+    
     private var content: some View {
         Group {
             if location.status == .denied {
@@ -189,6 +191,8 @@ struct ConditionsCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.horizontal, Size.small)
     }
+    
+    // MARK: Helpers
 
     private func loadWeatherData() async {
         guard let coordinate = location.coordinate else {

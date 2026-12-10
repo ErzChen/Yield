@@ -196,6 +196,8 @@ struct EntryTab: View {
         }
     }
     
+    // MARK: Helpers
+    
     private func reset() {
         finds = []
         domains = []

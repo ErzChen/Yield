@@ -27,6 +27,8 @@ struct SpotPicker: View {
         .animation(Motion.fastSpring, value: isOpen)
     }
     
+    // MARK: Content
+    
     private var header: some View {
         Button {
             isOpen = !isOpen

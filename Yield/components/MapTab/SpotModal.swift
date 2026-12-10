@@ -16,6 +16,29 @@ struct Modal<Content: View, Footer: View>: View {
         self.content = content()
         self.footer = footer()
     }
+    
+    private var dismissGesture: some Gesture {
+        DragGesture()
+            .onChanged {
+                value in
+                
+                dragOffset = max(0, value.translation.height)
+            }
+            .onEnded {
+                value in
+                
+                let closed = value.translation.height > 100
+                    || value.predictedEndTranslation.height > 200
+
+                if closed {
+                    onClose()
+                } else {
+                    withAnimation(Motion.panel) {
+                        dragOffset = 0
+                    }
+                }
+            }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -50,29 +73,6 @@ struct Modal<Content: View, Footer: View>: View {
         .padding(Size.pagePadding)
         .transition(.move(edge: .bottom))
     }
-
-    private var dismissGesture: some Gesture {
-        DragGesture()
-            .onChanged {
-                value in
-                
-                dragOffset = max(0, value.translation.height)
-            }
-            .onEnded {
-                value in
-                
-                let closed = value.translation.height > 100
-                    || value.predictedEndTranslation.height > 200
-
-                if closed {
-                    onClose()
-                } else {
-                    withAnimation(Motion.panel) {
-                        dragOffset = 0
-                    }
-                }
-            }
-    }
 }
 
 
@@ -101,6 +101,8 @@ struct DomainChips: View {
             }
         }
     }
+    
+    // MARK: Content
     
     private func chip(_ id: String, _ title: String) -> some View {
         let isSelected = selected.contains(id)

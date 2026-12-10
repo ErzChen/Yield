@@ -5,13 +5,25 @@ struct YieldApp: App {
     @State private var location = LocationManager()
     @State private var store = SpotStore()
     @State private var banners = BannerCenter()
+    @State private var isShowingSplash = true
     
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(location)
-                .environment(store)
-                .environment(banners)
+            if isShowingSplash {
+                SplashScreen()
+                    .onAppear {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            withAnimation {
+                                isShowingSplash = false
+                            }
+                        }
+                    }
+            } else {
+                RootView()
+                    .environment(location)
+                    .environment(store)
+                    .environment(banners)
+            }
         }
     }
 }
@@ -32,7 +44,8 @@ struct RootView: View {
                 case "Library": LibraryTab()
                 case "You": YouTab()
                 case "Entry": EntryTab()
-                case "Spots": MapTab()
+                case "Map": MapTab()
+                case "Identify": IdentifyTab()
                 default: TodayTab()
                 }
             }

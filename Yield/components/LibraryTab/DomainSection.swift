@@ -29,6 +29,8 @@ struct DomainSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
     
+    // MARK: Content
+    
     private func domainCard(_ domain: Domain) -> some View {
         return Button {
             onClick(domain)

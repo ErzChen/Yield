@@ -147,6 +147,11 @@ enum Size {
     static let barHeight: CGFloat = 8
     static let dayDot: CGFloat = 8
     static let spotModalMaxHeight: CGFloat = 300
+    
+    // Identify Tab
+    static let shutter: CGFloat = 72
+    static let photoThumb: CGFloat = 64
+    static let compareImage: CGFloat = 220
 }
 
 enum Motion {

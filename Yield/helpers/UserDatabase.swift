@@ -63,7 +63,7 @@ final class UserDatabase {
     }
 }
 
-// Spots
+// MARK: Spots
 extension UserDatabase {
     func fetchSpots() async throws -> [Spot] {
         return try await queue.read {
@@ -93,7 +93,7 @@ extension UserDatabase {
     }
 }
 
-// Visits
+// MARK: Visits
 extension UserDatabase {
     func fetchVisits() async throws -> [Visit] {
         try await queue.read {

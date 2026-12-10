@@ -61,6 +61,8 @@ struct SpeciesPickerPage: View {
             results = page
         }
     }
+    
+    // MARK: Content
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {

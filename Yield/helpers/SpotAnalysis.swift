@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-// Spots
+// MARK: Spots
 struct Reliability {
     static let minimumDays = 3
     
@@ -280,7 +280,7 @@ func nearestSpots(
     }.prefix(limit))
 }
 
-// Insights
+// MARK: Insights
 struct MonthCount: Identifiable {
     let month: Int
     let domain: String
