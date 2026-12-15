@@ -173,6 +173,14 @@ struct Lookalike: Identifiable {
     let commonName: String
     let sciName: String
     var summary: SpeciesSummary?
+
+    var displayName: String {
+        summary?.common_name ?? commonName
+    }
+
+    var displaySciName: String {
+        summary?.sci_name ?? sciName
+    }
 }
 
 struct CuratedRow: FetchableRecord, Decodable {

@@ -32,6 +32,7 @@ final class CameraModel {
     var isAuthorized: Bool? = nil
     var isFlashOn = false
     var isCapturing = false
+    var zoom: CGFloat = 1
     
     @ObservationIgnored let session = AVCaptureSession()
     @ObservationIgnored private let output = AVCapturePhotoOutput()
@@ -133,5 +134,23 @@ final class CameraModel {
 
         activeDelegate = nil
         return image
+    }
+    
+    func setZoom(_ factor: CGFloat) {
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else {
+            return
+        }
+        
+        let limit = min(device.maxAvailableVideoZoomFactor, 5)
+        let clamped = min(max(factor, 1), limit)
+        zoom = clamped
+        
+        sessionQueue.async {
+            guard (try? device.lockForConfiguration()) != nil else {
+                return
+            }
+            device.videoZoomFactor = clamped
+            device.unlockForConfiguration()
+        }
     }
 }

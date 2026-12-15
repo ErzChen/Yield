@@ -91,6 +91,7 @@ struct EntryTab: View {
                             .foregroundStyle(Color.textSecondary)
                     } else {
                         SpotPicker(spots: sortedSpots, selection: $selectedSpot)
+                            .zIndex(1)
                         HStack(spacing: Size.small) {
                             modeButton("Found something", true)
                             modeButton("Checked, nothing", false)

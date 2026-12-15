@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct IdentifyResultsPage: View {
+    @Environment(\.dismiss) private var dismiss
+    
     let result: IdentifyResult
     let photos: [UIImage]
 
@@ -16,24 +18,26 @@ struct IdentifyResultsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Size.large) {
-                Text("Possible matches")
-                    .font(.besleyBold(Font.title))
-                    .foregroundStyle(Color.textPrimary)
+                if let match = selectedMatch {
+                    Text("Possible matches")
+                        .font(.besleyBold(Font.title))
+                        .foregroundStyle(Color.textPrimary)
 
-                VStack(spacing: Size.small) {
-                    userGallery
-                    if let match = selectedMatch {
+                    VStack(spacing: Size.small) {
+                        userGallery
                         referenceGallery(match)
                     }
-                }
 
-                warning
-
-                if let match = selectedMatch {
+                    warning
                     chooser
                     openButton(match)
                 } else {
-                    noMatch
+                    Text("No matches")
+                        .font(.besleyBold(Font.title))
+                        .foregroundStyle(Color.textPrimary)
+
+                    noMatchCard
+                    backButton
                 }
             }
             .padding(.horizontal, Size.pagePadding)
@@ -84,9 +88,7 @@ struct IdentifyResultsPage: View {
         return Group {
             if isLoadingRef {
                 Color.surface
-                    .overlay {
-                        ProgressView()
-                    }
+                    .overlay(ProgressView())
             } else if refImages.isEmpty {
                 Color.surface
                     .overlay {
@@ -213,19 +215,132 @@ struct IdentifyResultsPage: View {
                 }
         }
     }
+    
+    private var noMatchCard: some View {
+        VStack(spacing: Size.large) {
+            VStack(spacing: Size.small) {
+                Text("No confident match")
+                    .font(.besleyMedium(Font.subtitle))
+                    .foregroundStyle(Color.textPrimary)
+                Text("The model couldn't settle on one species from these photos")
+                    .font(.manropeRegular(Font.body))
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
 
-    private var noMatch: some View {
-        VStack(alignment: .leading, spacing: Size.small) {
-            Text("No confident match")
-                .font(.besleyMedium(Font.heading))
-                .foregroundStyle(Color.textPrimary)
-            Text("Try a closer photo with the subject in the middle, in better light, or add more photos from different angles")
-                .font(.manropeRegular(Font.body))
-                .foregroundStyle(Color.textSecondary)
+            VStack(spacing: Size.medium) {
+                HStack(alignment: .top, spacing: Size.large) {
+                    example(isGood: false, label: "Off to the side")
+                    example(isGood: true, label: "Centred and close")
+                }
+
+                Text("The model only looks inside the dashed square. Shaded areas are ignored")
+                    .font(.manropeRegular(Font.bodySmall))
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+
+            Rectangle()
+                .fill(Color.border)
+                .frame(height: 1)
+
+            VStack(alignment: .leading, spacing: Size.medium) {
+                tip("sun.max", "Use even light and avoid harsh shadows")
+                tip("photo.stack", "Add photos from other angles, like top, side and underneath")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(Size.large)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Size.extraExtraLarge)
+        .frame(maxWidth: .infinity)
         .bordered(.surface, Radius.card)
+    }
+    
+    private func example(isGood: Bool, label: String) -> some View {
+        VStack(spacing: Size.small) {
+            Group {
+                GeometryReader {
+                    proxy in
+                    
+                    let width = proxy.size.width
+                    let height = proxy.size.height
+                    let band = (height - width) / 2
+                    let iconSize = isGood ? width * 0.62 : width * 0.3
+                    
+                    ZStack {
+                        VStack(spacing: 0) {
+                            Color.textPrimary.opacity(0.12)
+                                .frame(height: band)
+                            Spacer()
+                            Color.textPrimary.opacity(0.12)
+                                .frame(height: band)
+                        }
+                        
+                        Rectangle()
+                            .strokeBorder(
+                                Color.accent,
+                                style: StrokeStyle(lineWidth: 2, dash: [6, 4])
+                            )
+                            .frame(width: width, height: width)
+                        
+                        Image("mushroom-icon")
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(Color.accent)
+                            .frame(width: iconSize, height: iconSize)
+                            .position(
+                                x: isGood ? width / 2 : width * 0.28,
+                                y: isGood ? height / 2 : band
+                            )
+                    }
+                    .frame(width: width, height: height)
+                }
+            }
+            .background(Color.background)
+            .aspectRatio(3 / 4, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.tile)
+                    .strokeBorder(Color.border, lineWidth: 1)
+            }
+
+            HStack(spacing: Size.extraSmall) {
+                Image(systemName: isGood ? "checkmark.circle.fill" : "xmark.circle.fill")
+                    .foregroundStyle(isGood ? Color.accent : Color.failure)
+                Text(label)
+                    .foregroundStyle(Color.textPrimary)
+            }
+            .font(.manropeMedium(Font.bodySmall))
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func tip(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Size.medium) {
+            Image(systemName: symbol)
+                .font(.system(size: Size.iconInline))
+                .foregroundStyle(Color.textSecondary)
+                .frame(width: Size.iconBox)
+            Text(text)
+                .font(.manropeRegular(Font.body))
+                .foregroundStyle(Color.textPrimary)
+        }
+    }
+
+    private var backButton: some View {
+        Button {
+            dismiss()
+        } label: {
+            Text("Back to photos")
+                .font(.manropeBold(Font.body))
+                .foregroundStyle(Color.surface)
+                .frame(maxWidth: .infinity)
+                .padding(Size.medium)
+                .background {
+                    RoundedRectangle(cornerRadius: Radius.tile)
+                        .fill(Color.accent)
+                }
+        }
     }
 
     // MARK: Helpers

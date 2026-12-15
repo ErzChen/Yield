@@ -376,11 +376,11 @@ struct SpeciesDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(lookalike.commonName)
+                Text(lookalike.displayName)
                     .font(.besleyMedium(Font.body))
                     .foregroundStyle(Color.textPrimary)
                     .lineHeight(.normal)
-                Text(lookalike.sciName)
+                Text(lookalike.displaySciName)
                     .font(.manropeRegular(Font.label))
                     .italic()
                     .foregroundStyle(Color.textSecondary)

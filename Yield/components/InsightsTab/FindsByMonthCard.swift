@@ -33,6 +33,21 @@ struct FindsByMonthCard: View {
                     domain: domains.map(\.title),
                     range: domains.map(\.color)
                 )
+                .chartLegend(position: .bottom, alignment: .leading) {
+                    HStack(spacing: Size.large) {
+                        ForEach(domains) { domain in
+                            HStack(spacing: Size.extraSmall) {
+                                Circle()
+                                    .fill(domain.color)
+                                    .frame(width: Size.small, height: Size.small)
+                                
+                                Text(domain.title)
+                                    .font(.manropeRegular(Font.caption))
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                        }
+                    }
+                }
                 .chartXScale(domain: (1...12).map(monthLetter))
                 .chartXAxis {
                     AxisMarks(values: (1...12).map(monthLetter)) {

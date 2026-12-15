@@ -140,12 +140,17 @@ struct LibraryTab: View {
                 .font(.system(size: Size.iconInline))
                 .foregroundStyle(Color.textSecondary)
             
-            TextField("Search \(selectedDomain?.title.lowercased() ?? "species")", text: $query)
-                .font(.manropeRegular(Font.body))
-                .foregroundStyle(Color.textPrimary)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+            TextField(
+                "",
+                text: $query,
+                prompt: Text("Search \(selectedDomain?.title.lowercased() ?? "species")")
+                    .foregroundStyle(Color.textSecondary)
+            )
+            .font(.manropeRegular(Font.body))
+            .foregroundStyle(Color.textPrimary)
+            .submitLabel(.search)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
             
             if !query.isEmpty {
                 Button {

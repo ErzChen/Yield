@@ -34,7 +34,7 @@ struct AddFindPage: View {
     @State private var query = ""
     @State private var results: [SpeciesSummary] = []
     @State private var selected: SpeciesSummary?
-    
+
     let spotName: String
     let onSave: (SpeciesSummary, Int) -> Void
 
@@ -57,31 +57,39 @@ struct AddFindPage: View {
                 VStack(spacing: Size.small) {
                     ForEach(results) {
                         species in
-                        
+
                         Button {
-                            selected = species
+                            withAnimation(Motion.panel) {
+                                selected = species
+                            }
                         } label: {
                             SpeciesRowCard(species: species)
                         }
                     }
                 }
+                .padding(.bottom, selected == nil ? 0 : Size.spotModalMaxHeight)
             }
             .scrollIndicators(.hidden)
         }
         .padding(.horizontal, Size.pagePadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.background)
-        .navigationBarBackButtonHidden(true)
-        .navigationDestination(item: $selected) {
-            species in
-            
-            FindInputPage(species: species) {
-                amount in
-                
-                onSave(species, amount)
-                dismiss()
+        .overlay(alignment: .bottom) {
+            if let species = selected {
+                FindInputModal(
+                    species: species,
+                    onSave: {
+                        amount in
+
+                        onSave(species, amount)
+                        dismiss()
+                    },
+                    onCancel: closeModal
+                )
+                .id(species.id)
             }
         }
+        .navigationBarBackButtonHidden(true)
         .toolbar {
             DismissButton()
         }
@@ -119,14 +127,14 @@ struct AddFindPage: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: Size.iconInline))
                 .foregroundStyle(Color.textSecondary)
-            
+
             TextField("Search species", text: $query)
                 .font(.manropeRegular(Font.body))
                 .foregroundStyle(Color.textPrimary)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
-            
+
             if !query.isEmpty {
                 Button {
                     query = ""
@@ -140,35 +148,59 @@ struct AddFindPage: View {
         .padding(Size.medium)
         .bordered(.surface, Radius.tile)
     }
+    
+    // MARK: Helpers
+    
+    private func closeModal() {
+        withAnimation(Motion.panel) {
+            selected = nil
+        }
+    }
 }
 
-struct FindInputPage: View {
-    @Environment(\.dismiss) private var dismiss
-    
+struct FindInputModal: View {
     @State private var amount: Int = 1
-    
+
     let species: SpeciesSummary
     let onSave: (Int) -> Void
-    
+    let onCancel: () -> Void
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Size.large) {
-            SpeciesRowCard(species: species)
-            
+        Modal(onClose: onCancel) {
+            HStack(spacing: Size.medium) {
+                SpeciesPhoto(speciesId: species.id, urlString: species.url)
+                    .frame(width: Size.speciesThumb, height: Size.speciesThumb)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(species.common_name)
+                        .font(.besleyMedium(Font.body))
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(1)
+                    Text(species.sci_name)
+                        .font(.manropeRegular(Font.label))
+                        .italic()
+                        .foregroundStyle(Color.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+            }
+            .padding(Size.small)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .bordered(.background, Radius.tile)
+
             HStack {
                 Text("Amount")
+                    .font(.manropeRegular(Font.body))
                     .foregroundStyle(Color.textSecondary)
                 Spacer()
                 HStack(spacing: Size.small) {
                     AmountStepper(amount: $amount)
                 }
             }
-            .padding(Size.medium)
-            .bordered(.surface, Radius.card)
-            .font(.manropeBold(Font.heading))
-
+            .padding(.top, Size.medium)
+        } footer: {
             Button {
                 onSave(amount)
-                dismiss()
             } label: {
                 Text("Save find")
                     .font(.manropeBold(Font.body))
@@ -180,14 +212,6 @@ struct FindInputPage: View {
                             .fill(Color.accent)
                     }
             }
-            Spacer()
-        }
-        .padding(.horizontal, Size.pagePadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.background)
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            DismissButton()
         }
     }
 }

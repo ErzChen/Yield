@@ -2,33 +2,28 @@ import SwiftUI
 
 struct SpotPicker: View {
     let spots: [Spot]
-    
+
     @Binding var selection: Spot?
     @State private var isOpen = false
-    
+
+    private var dropdownHeight: CGFloat {
+        min(CGFloat(spots.count) * Size.tapTarget, Size.dropdownMaxHeight)
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            
-            if isOpen {
-                Rectangle()
-                    .fill(Color.border)
-                    .frame(height: 1)
-                ViewThatFits(in: .vertical) {
-                    list
-                    ScrollView {
-                        list
-                    }
-                    .frame(maxHeight: Size.dropdownMaxHeight)
+        header
+            .bordered(.surface, Radius.tile)
+            .overlay(alignment: .bottom) {
+                if isOpen {
+                    dropdown
+                        .offset(y: dropdownHeight)
                 }
             }
-        }
-        .bordered(.surface, Radius.tile)
-        .animation(Motion.fastSpring, value: isOpen)
+            .animation(Motion.fastSpring, value: isOpen)
     }
     
     // MARK: Content
-    
+
     private var header: some View {
         Button {
             isOpen = !isOpen
@@ -46,30 +41,38 @@ struct SpotPicker: View {
             .contentShape(Rectangle())
         }
     }
-    
-    private var list: some View {
-        VStack(spacing: 0) {
-            ForEach(spots) {
-                spot in
-                
-                Button {
-                    selection = spot
-                    isOpen = false
-                } label: {
-                    HStack {
-                        Text(spot.name)
-                            .font(.besleyMedium(Font.body))
-                        Spacer()
-                        if selection?.id == spot.id {
-                            Image(systemName: "checkmark")
+
+    private var dropdown: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(spots) {
+                    spot in
+
+                    Button {
+                        selection = spot
+                        isOpen = false
+                    } label: {
+                        HStack {
+                            Text(spot.name)
+                                .font(.besleyMedium(Font.body))
+                            Spacer()
+                            if selection?.id == spot.id {
+                                Image(systemName: "checkmark")
+                            }
                         }
+                        .foregroundStyle(Color.textPrimary)
+                        .padding(.horizontal, Size.medium)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: Size.tapTarget)
+                        .contentShape(Rectangle())
                     }
-                    .foregroundStyle(Color.textPrimary)
-                    .padding(Size.medium)
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
                 }
             }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+        .frame(height: dropdownHeight)
+        .bordered(.surface, Radius.tile)
+        .appShadow()
     }
 }

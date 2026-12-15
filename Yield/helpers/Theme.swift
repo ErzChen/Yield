@@ -102,6 +102,10 @@ extension Font {
 enum Size {
     // General
     static let infoCardMaxHeight: CGFloat = 420
+    static let stepperFieldWidth: CGFloat = 72
+    static let pagePadding: CGFloat = large
+    static let handleWidth: CGFloat = 56
+    static let iconBox: CGFloat = 28
     
     // Icons
     static let iconInline: CGFloat = 16
@@ -122,6 +126,7 @@ enum Size {
     static let chart: CGFloat = 140
     static let lookalikeThumb: CGFloat = 72
     
+    // Fixed
     static let extraSmall: CGFloat = 4
     static let small: CGFloat = 8
     static let medium: CGFloat = 12
@@ -129,16 +134,12 @@ enum Size {
     static let extraLarge: CGFloat = 20
     static let extraExtraLarge: CGFloat = 24
     
-    static let pagePadding: CGFloat = large
-    static let handleWidth: CGFloat = 56
-    static let iconBox: CGFloat = 28
-    
     // Entry Tab
     static let dropdownMaxHeight: CGFloat = 220
     
     // Map Tab
     static let speciesThumb: CGFloat = 48
-    static let stepperFieldWidth: CGFloat = 72
+    static let findSheetHeight: CGFloat = 320
     static let logButtonWidth: CGFloat = 80
     static let amountColumn: CGFloat = 44
     static let scoreColumn: CGFloat = 44
@@ -152,6 +153,7 @@ enum Size {
     static let shutter: CGFloat = 72
     static let photoThumb: CGFloat = 64
     static let compareImage: CGFloat = 220
+    static let emptyGraphic: CGFloat = 120
 }
 
 enum Motion {

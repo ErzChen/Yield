@@ -34,6 +34,7 @@ struct RootView: View {
     @Environment(BannerCenter.self) private var banners
     
     @State private var currentTab = "Entry"
+    @State private var isKeyboardVisible = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -51,11 +52,13 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            NavBar(currentTab: $currentTab, onAction: {
-                title in
-                
-                currentTab = title
-            })
+            if !isKeyboardVisible {
+                NavBar(currentTab: $currentTab, onAction: {
+                    title in
+
+                    currentTab = title
+                })
+            }
         }
         .overlay(alignment: .top) {
             if let banner = banners.current {
@@ -63,6 +66,16 @@ struct RootView: View {
                     .padding(Size.pagePadding)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) {
+            _ in
+
+            isKeyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) {
+            _ in
+
+            isKeyboardVisible = false
         }
         .animation(Motion.panel, value: banners.current?.id)
         .background(Color.background)
