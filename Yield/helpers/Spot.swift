@@ -80,14 +80,17 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
         finds = (try? await shared.fetchFinds()) ?? []
     }
 
-    @discardableResult func add(_ name: String, at coordinate: CLLocationCoordinate2D) async -> Bool {
+    @discardableResult func add(
+        _ name: String,
+        at coordinate: CLLocationCoordinate2D
+    ) async -> Spot? {
         do {
             let newSpot = try await shared.addSpot(name, coordinate)
             spots.append(newSpot)
-            return true
+            return newSpot
         } catch {
             print("Error creating new spot:", error)
-            return false
+            return nil
         }
     }
     
@@ -167,5 +170,22 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
     
     func nearby(_ coordinate: CLLocationCoordinate2D, limit: Int = 5) -> [Spot] {
         return nearestSpots(spots, to: coordinate)
+    }
+    
+    func spot(near coordinate: CLLocationCoordinate2D) -> Spot? {
+        let here = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        return spots.sorted {
+            here.distance(
+                from: CLLocation(
+                    latitude: $0.latitude,
+                    longitude: $0.longitude
+                )
+            ) < here.distance(
+                from: CLLocation(
+                    latitude: $1.latitude,
+                    longitude: $1.longitude
+                )
+            )
+        }[0]
     }
 }

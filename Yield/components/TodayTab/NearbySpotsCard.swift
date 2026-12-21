@@ -11,7 +11,7 @@ struct SpotsRow: View {
         }
         
         HStack(spacing: Size.medium) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(spot.name)
                     .font(.besleyMedium(Font.body))
                     .foregroundStyle(Color.textPrimary)

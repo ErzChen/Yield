@@ -8,7 +8,7 @@ struct SpeciesRowCard: View {
             SpeciesPhoto(speciesId: species.id, urlString: species.url)
                 .frame(width: Size.speciesThumb, height: Size.speciesThumb)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(species.common_name)
                     .font(.besleyMedium(Font.body))
                     .foregroundStyle(Color.textPrimary)
@@ -111,7 +111,7 @@ struct AddFindPage: View {
     // MARK: Content
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text("Add find")
                 .font(.besleyMedium(Font.title))
                 .foregroundStyle(Color.textPrimary)
@@ -171,7 +171,7 @@ struct FindInputModal: View {
                 SpeciesPhoto(speciesId: species.id, urlString: species.url)
                     .frame(width: Size.speciesThumb, height: Size.speciesThumb)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(species.common_name)
                         .font(.besleyMedium(Font.body))
                         .foregroundStyle(Color.textPrimary)

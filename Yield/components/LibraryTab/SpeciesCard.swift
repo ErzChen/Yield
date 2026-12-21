@@ -93,7 +93,7 @@ struct SpeciesDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Size.extraLarge) {
                 gallery
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(species.common_name)
                         .font(.besleyBold(Font.display))
                         .foregroundStyle(Color.textPrimary)
@@ -268,7 +268,7 @@ struct SpeciesDetailView: View {
                         Image(systemName: "questionmark.circle.fill")
                             .font(.system(size: Size.iconFeature))
                             .foregroundStyle(Color.failure)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 0) {
                             Text("No notes written for this species yet.")
                                 .font(.manropeMedium(Font.body))
                                 .foregroundStyle(Color.textSecondary)
@@ -284,7 +284,7 @@ struct SpeciesDetailView: View {
                     VStack(alignment: .leading, spacing: Size.medium) {
                         edibilitySection
                         lookalikesSection
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 0) {
                             Text("Description")
                                 .font(.manropeMedium(Font.heading))
                                 .foregroundStyle(Color.accent)
@@ -292,7 +292,7 @@ struct SpeciesDetailView: View {
                                 .font(.manropeRegular(Font.body))
                                 .foregroundStyle(info?.description == nil ? Color.textSecondary : Color.textPrimary)
                         }
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 0) {
                             Text("Habitat")
                                 .font(.manropeMedium(Font.heading))
                                 .foregroundStyle(Color.accent)
@@ -375,7 +375,7 @@ struct SpeciesDetailView: View {
                     .frame(width: Size.lookalikeThumb, height: Size.lookalikeThumb)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(lookalike.displayName)
                     .font(.besleyMedium(Font.body))
                     .foregroundStyle(Color.textPrimary)

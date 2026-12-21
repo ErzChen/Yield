@@ -84,7 +84,7 @@ struct RootView: View {
             checkReliability()
             #endif
             location.start()
-            await store.load()
+            await store.load()  
             #if DEBUG
             if Debug.loadSampleData, let coordinate = location.coordinate {
                 await addSampleData(to: store, at: coordinate)

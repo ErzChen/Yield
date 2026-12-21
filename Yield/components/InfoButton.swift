@@ -130,7 +130,7 @@ struct InfoEntry<Visual: View>: View {
         HStack(alignment: .center, spacing: Size.large) {
             visual
                 .frame(width: Size.ringSize)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .font(.besleyMedium(Font.body))
                     .foregroundStyle(Color.textPrimary)

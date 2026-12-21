@@ -21,6 +21,34 @@ actor SoundIdentifier {
     }
 }
 
+struct Tally {
+    var total: [Float]
+    var heard = 0
+    var used = 0
+    
+    init(classCount: Int) {
+        total = [Float](repeating: 0, count: classCount)
+    }
+    
+    mutating func add(_ probs: [Float], classes: [String]) {
+        heard += 1
+        let best = probs.indices.max { probs[$0] < probs[$1] } ?? 0
+        
+        guard classes[best] != "background" else {
+            return
+        }
+        
+        for i in total.indices {
+            total[i] += probs[i]
+        }
+        used += 1
+    }
+    
+    var average: [Float] {
+        total.map { $0 / Float(max(used, 1)) }
+    }
+}
+
 @MainActor
 @Observable
 final class SoundListener {
@@ -28,9 +56,11 @@ final class SoundListener {
     var matches: [SpeciesMatch] = []
     var levels: [Float] = []
     var isListening = false
+    var isAnalyzing = false
     var startedAt: Date?
     var endedAt: Date?
     
+    @ObservationIgnored private var wasRecording = false
     @ObservationIgnored private let mic = Microphone()
     @ObservationIgnored private var identifier: SoundIdentifier?
     
@@ -40,6 +70,7 @@ final class SoundListener {
         }
         
         isListening = true
+        wasRecording = true
         matches = []
         levels = []
         status = "Listening"
@@ -57,9 +88,7 @@ final class SoundListener {
         do {
             let model = try identifier ?? SoundIdentifier()
             identifier = model
-            var total = [Float](repeating: 0, count: model.classes.count)
-            var heard = 0
-            var used = 0
+            var tally = Tally(classCount: model.classes.count)
             
             let windows = try await mic.start {
                 [weak self] new in
@@ -74,23 +103,10 @@ final class SoundListener {
 
             for await window in windows {
                 let probs = try await model.probabilities(window)
-                heard += 1
-
-                
-                let best = probs.indices.max { probs[$0] < probs[$1] } ?? 0
-                if model.classes[best] != "background" {
-                    for i in total.indices { total[i] += probs[i] }
-                    used += 1
-                }
+                tally.add(probs, classes: model.classes)
             }
 
-            if heard == 0 {
-                status = "Too short. Try again"
-            } else if used == 0 {
-                status = "No animal detected"
-            } else {
-                await show(total.map { $0 / Float(used) }, model.classes)
-            }
+            await conclude(tally, model.classes)
         } catch {
             print("Listen error:", error)
             status = "Couldn't listen"
@@ -111,6 +127,82 @@ final class SoundListener {
         }
     }
     
+    func identify(file url: URL) async {
+        await analyze {
+            let access = url.startAccessingSecurityScopedResource()
+            defer {
+                if access {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            return try loadAudio32k(url)
+        }
+    }
+
+    func identify(video url: URL) async {
+        await analyze {
+            try await loadVideoAudio32k(url)
+        }
+        try? FileManager.default.removeItem(at: url)
+    }
+    
+    func analyze(_ load: @escaping @Sendable () async throws -> [Float]) async {
+        guard !isListening, !isAnalyzing else {
+            return
+        }
+        isAnalyzing = true
+        wasRecording = false
+        matches = []
+        startedAt = nil
+        endedAt = nil
+        status = "Analyzing"
+        defer {
+            isAnalyzing = false
+        }
+        
+        do {
+            let samples = try await Task.detached {
+                try await load()
+            }.value
+            
+            endedAt = .now
+            startedAt = Date.now.addingTimeInterval(
+                -Double(samples.count) / Spectrogram.sampleRate
+            )
+            
+            let model = try identifier ?? SoundIdentifier()
+            identifier = model
+            var tally = Tally(classCount: model.classes.count)
+            
+            let size = Spectrogram.windowSamples
+            let hop = size / 2
+            if samples.count >= 32_000 {
+                for start in stride(from: 0, to: samples.count, by: hop) {
+                    if start > 0 && samples.count - start - hop < 32_000 {
+                        break
+                    }
+                    
+                    let window = Array(samples[start..<min(start + size, samples.count)])
+                    tally.add(try await model.probabilities(window), classes: model.classes)
+                }
+            }
+            await conclude(tally, model.classes)
+        } catch {
+            print("File error:", error)
+            status = "Couldn't read that file"
+        }
+    }
+    
+    private func conclude(_ tally: Tally, _ classes: [String]) async {
+        if tally.heard == 0 {
+            status = "Too short. Try again"
+        } else if tally.used == 0 {
+            status = "No animal detected"
+        } else {
+            await show(tally.average, classes)
+        }
+    }
+    
     private func show(
         _ probs: [Float],
         _ classes: [String]
@@ -124,7 +216,7 @@ final class SoundListener {
         }
         
         if probs[best] < 0.3 {
-            status = "Not sure. Try moving closer"
+            status = wasRecording ? "Not sure. Try moving closer" : "Not sure about this one"
             return
         }
         

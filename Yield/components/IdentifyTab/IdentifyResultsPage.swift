@@ -8,8 +8,8 @@ struct IdentifyResultsPage: View {
 
     @State private var selectedIndex = 0
     @State private var refImages: [SpeciesImage] = []
-    @State private var isLoadingRef = true
     @State private var openedSpecies: SpeciesSummary?
+    @State private var isLoadingRef = true
 
     private var selectedMatch: SpeciesMatch? {
         result.matches.indices.contains(selectedIndex) ? result.matches[selectedIndex] : nil

@@ -1,6 +1,16 @@
 import SwiftUI
 import MapKit
 
+struct SpotDraft: Hashable {
+    let name: String
+    let latitude: Double
+    let longitude: Double
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+}
+
 struct MapTab: View {
     @Environment(LocationManager.self) private var location
     @Environment(SpotStore.self) private var store
@@ -14,6 +24,7 @@ struct MapTab: View {
     @State private var logging: Spot?
     @State private var checkingNothing: Spot?
     @State private var openedSpot: Spot?
+    @State private var teachingDraft: SpotDraft?
     @State private var isSaving = false
     
     var body: some View {
@@ -46,6 +57,20 @@ struct MapTab: View {
                     spot in
                     
                     SpotPage(spot: spot)
+                }
+                .navigationDestination(item: $teachingDraft) {
+                    draft in
+
+                    TeachSpotPage(
+                        name: draft.name,
+                        coordinate: draft.coordinate,
+                        isSaving: isSaving,
+                        onSave: {
+                            Task {
+                                await saveSpot()
+                            }
+                        }
+                    )
                 }
         }
     }
@@ -141,7 +166,17 @@ struct MapTab: View {
                             await saveSpot()
                         }
                     },
-                    onCancel: cancelPending
+                    onCancel: cancelPending,
+                    onTeach: {
+                        guard let coordinate = pendingCoordinate else {
+                            return
+                        }
+                        teachingDraft = SpotDraft(
+                            name: newName.trimmingCharacters(in: .whitespacesAndNewlines),
+                            latitude: coordinate.latitude,
+                            longitude: coordinate.longitude
+                        )
+                    }
                 )
             } else {
                 HStack(alignment: .bottom) {
@@ -201,14 +236,15 @@ struct MapTab: View {
         let name = trimmed.isEmpty ? "Unnamed spot" : trimmed
         
         isSaving = true
-        let saved = await store.add(name, at: coordinate)
+        let newSpot = await store.add(name, at: coordinate)
         isSaving = false
-        banners.show(saved ? "Spot pinned" : "Save failed", style: saved ? BannerStyle.success : BannerStyle.failure)
-        if saved {
+        banners.show(newSpot != nil ? "Spot pinned" : "Save failed", style: newSpot != nil ? BannerStyle.success : BannerStyle.failure)
+        if newSpot != nil {
             withAnimation(Motion.panel) {
                 pendingCoordinate = nil
             }
             newName = ""
+            teachingDraft = nil
         }
     }
     

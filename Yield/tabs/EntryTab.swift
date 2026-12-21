@@ -16,7 +16,7 @@ struct FindRow: View {
                 SpeciesPhoto(speciesId: find.species.id, urlString: find.species.url)
                     .frame(width: Size.speciesThumb, height: Size.speciesThumb)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(find.species.common_name)
                         .font(.besleyMedium(Font.body))
                         .foregroundStyle(Color.textPrimary)
@@ -87,7 +87,7 @@ struct EntryTab: View {
                         .foregroundStyle(Color.textPrimary)
                     if store.spots.isEmpty {
                         Text("Pin a spot on the map first")
-                            .font(.manropeRegular(Font.bodySmall))
+                            .font(.manropeRegular(Font.body))
                             .foregroundStyle(Color.textSecondary)
                     } else {
                         SpotPicker(spots: sortedSpots, selection: $selectedSpot)

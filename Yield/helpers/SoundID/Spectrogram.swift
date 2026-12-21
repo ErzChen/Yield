@@ -4,6 +4,7 @@ import Accelerate
 enum SoundError: Error {
     case missingResource(String)
     case badAudio
+    case noAudio    
 }
 
 nonisolated func loadFloats(_ name: String, count: Int) throws -> [Float] {

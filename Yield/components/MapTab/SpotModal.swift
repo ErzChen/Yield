@@ -18,7 +18,7 @@ struct Modal<Content: View, Footer: View>: View {
     }
     
     private var dismissGesture: some Gesture {
-        DragGesture()
+        DragGesture(coordinateSpace: .global)
             .onChanged {
                 value in
                 
@@ -133,7 +133,7 @@ struct VisitCard: View {
         let finds = store.finds(for: visit)
         
         HStack(alignment: .center, spacing: Size.small) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(finds.isEmpty
                      ? "Checked, nothing"
                      : finds.map { $0.speciesName }.joined(separator: ", ")
@@ -189,7 +189,7 @@ struct SpotModal: View {
             
             if let best {
                 HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text("Most reliable")
                             .font(.manropeRegular(Font.label))
                             .foregroundStyle(Color.textSecondary)
@@ -297,6 +297,7 @@ struct SaveSpotModal: View {
     let isSaving: Bool
     let onSave: () -> Void
     let onCancel: () -> Void
+    let onTeach: () -> Void
 
     var body: some View {
         Modal(onClose: onCancel) {
@@ -309,26 +310,41 @@ struct SaveSpotModal: View {
                 .foregroundStyle(Color.textPrimary)
                 .focused($focused)
                 .submitLabel(.done)
-                .onSubmit(onSave)
                 .padding(Size.medium)
                 .bordered(.background, Radius.tile)
                 .padding(.top, Size.small)
         } footer: {
-            Button(action: onSave) {
-                Text("Drop Pin")
-                    .font(.manropeBold(Font.body))
-                    .foregroundStyle(Color.surface)
-                    .frame(maxWidth: .infinity)
-                    .padding(Size.medium)
-                    .background {
-                        RoundedRectangle(cornerRadius: Radius.tile)
-                            .fill(Color.accent)
-                    }
+            VStack(spacing: Size.small) {
+                Button {
+                    onTeach()
+                    focused = false
+                } label: {
+                    Text("Teach me this spot")
+                        .font(.manropeBold(Font.body))
+                        .foregroundStyle(Color.surface)
+                        .frame(maxWidth: .infinity)
+                        .padding(Size.medium)
+                        .background {
+                            RoundedRectangle(cornerRadius: Radius.tile)
+                                .fill(Color.textPrimary)
+                        }
+                }
+                
+                Button(action: onSave) {
+                    Text("Drop Pin")
+                        .font(.manropeBold(Font.body))
+                        .foregroundStyle(Color.surface)
+                        .frame(maxWidth: .infinity)
+                        .padding(Size.medium)
+                        .background {
+                            RoundedRectangle(cornerRadius: Radius.tile)
+                                .fill(Color.accent)
+                        }
+                }
+                .disabled(isSaving)
+                .opacity(isSaving ? 0.4 : 1)
             }
-            .disabled(isSaving)
-            .opacity(isSaving ? 0.4 : 1)
         }
-        .onAppear { focused = true }
     }
 }
 

@@ -65,7 +65,7 @@ struct SpeciesPickerPage: View {
     // MARK: Content
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text("Add species")
                 .font(.besleyMedium(Font.title))
                 .foregroundStyle(Color.textPrimary)

@@ -109,7 +109,7 @@ struct LibraryTab: View {
         let currentQuery = query
         let currentDomain = selectedDomain?.id
         Task {
-            let page = await SpeciesDatabase.shared.search(currentQuery, currentDomain, pageSize, results.count, localCells)
+            let page = await SpeciesDatabase.shared.search(currentQuery, currentDomain, pageSize, results.count, selectedDomain == nil ? localCells : nil)
             if currentQuery == query && currentDomain == selectedDomain?.id {
                 results += page
                 reachedEnd = page.count < pageSize
@@ -126,7 +126,7 @@ struct LibraryTab: View {
             }
         }
         
-        let page = await SpeciesDatabase.shared.search(query, selectedDomain?.id, pageSize, 0, localCells)
+        let page = await SpeciesDatabase.shared.search(query, selectedDomain?.id, pageSize, 0, selectedDomain == nil ? localCells : nil)
         guard !Task.isCancelled else {
             return
         }

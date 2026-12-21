@@ -1,7 +1,43 @@
 import SwiftUI
+import UniformTypeIdentifiers
+import PhotosUI
+
+struct PickedVideo: Transferable {
+    let url: URL
+    
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) {
+            video in
+            
+            SentTransferredFile(video.url)
+        } importing: {
+            received in
+            
+            let copy = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString)
+                .appendingPathExtension(received.file.pathExtension)
+            
+            try FileManager.default.copyItem(at: received.file, to: copy)
+            return PickedVideo(url: copy)
+        }
+    }
+}
 
 struct SoundView: View {
     @State private var listener = SoundListener()
+    @State private var isImporting = false
+    @State private var isPickingVideo = false
+    @State private var videoItem: PhotosPickerItem?
+    
+    private var hint: String {
+        if listener.isListening {
+            return "Stay quiet and point your phone toward the sound. Tap stop when you're done"
+        }
+        if listener.isAnalyzing {
+            return "This takes a few seconds"
+        }
+        return "Tap the mic to record, or open an audio file or a video"
+    }
     
     var body: some View {
         VStack(spacing: Size.large) {
@@ -16,6 +52,34 @@ struct SoundView: View {
         .onDisappear {
             listener.stop()
         }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audio]) {
+            result in
+            
+            if case .success(let url) = result {
+                Task {
+                    await listener.identify(file: url)
+                }
+            }
+        }
+        .photosPicker(
+            isPresented: $isPickingVideo,
+            selection: $videoItem,
+            matching: .videos
+        )
+        .onChange(of: videoItem) {
+            guard let item = videoItem else {
+                return
+            }
+            videoItem = nil
+            Task {
+                listener.status = "Opening video"
+                if let video = try? await item.loadTransferable(type: PickedVideo.self) {
+                    await listener.identify(video: video.url)
+                } else {
+                    listener.status = "Couldn't open that video"
+                }
+            }
+        }
     }
     
     private var listeningCard: some View {
@@ -24,7 +88,7 @@ struct SoundView: View {
             Text(listener.status)
                 .font(.besleyMedium(Font.subtitle))
                 .foregroundStyle(Color.textPrimary)
-            Text("Point your phone toward the sound and stay quiet while you record the call")
+            Text(hint)
                 .font(.manropeRegular(Font.bodySmall))
                 .foregroundStyle(Color.textSecondary)
         }
@@ -78,41 +142,40 @@ struct SoundView: View {
     
     private var controls: some View {
         HStack {
-            Group {
-                if let start = listener.startedAt {
-                    Text(
-                        timerInterval: start...Date.distantFuture,
-                        pauseTime: listener.endedAt,
-                        countsDown: false
-                    )
-                    .monospacedDigit()
-                    .multilineTextAlignment(.center)
-                } else {
-                    Text("")
-                }
-            }
-            .frame(maxWidth: .infinity)
-
+            importButton
+            Spacer()
             micButton
-            
+                .disabled(listener.isAnalyzing)
+            Spacer()
             Group {
                 if let start = listener.startedAt {
-                    Text(
-                        timerInterval: start...Date.distantFuture,
-                        pauseTime: listener.endedAt,
-                        countsDown: false
-                    )
-                    .monospacedDigit()
-                    .multilineTextAlignment(.center)
+                    Text(timerInterval: start...Date.distantFuture, pauseTime: listener.endedAt, countsDown: false)
+                        .monospacedDigit()
                 } else {
-                    Text("")
+                    Text(" ")
                 }
             }
-            .hidden()
-            .frame(maxWidth: .infinity)
+            .font(.manropeRegular(Font.bodySmall))
+            .foregroundStyle(Color.textSecondary)
+            .frame(width: Size.tapTarget, height: Size.tapTarget)
         }
-        .font(.manropeRegular(Font.bodySmall))
-        .foregroundStyle(Color.textSecondary)
+    }
+
+    private var importButton: some View {
+        Menu {
+            Button("Audio file", systemImage: "waveform") {
+                isImporting = true
+            }
+            Button("Video from Photos", systemImage: "video") {
+                isPickingVideo = true
+            }
+        } label: {
+            Image(systemName: "folder")
+                .font(.system(size: Size.iconFeature))
+                .foregroundStyle(Color.textPrimary)
+                .frame(width: Size.tapTarget, height: Size.tapTarget)
+        }
+        .disabled(listener.isListening || listener.isAnalyzing)
     }
     
     private var micButton: some View {

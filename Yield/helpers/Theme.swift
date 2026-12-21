@@ -29,6 +29,12 @@ extension Color {
     static let handle: Color = Palette.brown.opacity(0.6)
     static let gridLine: Color = textSecondary.opacity(0.2)
     static let gridLineStrong: Color = textSecondary.opacity(0.5)
+    
+    // Tiers
+    static let abundant: Color = Palette.green
+    static let common: Color = Palette.green.opacity(0.5)
+    static let fairlyCommon: Color = Palette.lightBrown
+    static let uncommon: Color = Palette.brown
 }
 
 struct CardModifier: ViewModifier {
@@ -101,6 +107,7 @@ extension Font {
 
 enum Size {
     // General
+    static let barWidth: CGFloat = 120
     static let infoCardMaxHeight: CGFloat = 420
     static let stepperFieldWidth: CGFloat = 72
     static let pagePadding: CGFloat = large

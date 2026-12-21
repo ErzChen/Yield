@@ -3,6 +3,7 @@ import SwiftUI
 struct DaysBar: View {
     let found: Int
     let total: Int
+    var tint: Color = Color.accent
 
     private var fraction: Double {
         total > 0 ? min(Double(found) / Double(total), 1) : 0
@@ -17,7 +18,7 @@ struct DaysBar: View {
                     proxy in
 
                     Capsule()
-                        .fill(Color.accent)
+                        .fill(tint)
                         .frame(width: proxy.size.width * fraction)
                 }
             }
@@ -153,7 +154,7 @@ struct SpotPage: View {
         
         ScrollView {
             VStack(alignment: .leading, spacing: Size.extraLarge) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(spot.name)
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
