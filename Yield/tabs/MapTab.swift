@@ -27,6 +27,8 @@ struct MapTab: View {
     @State private var openedSpot: Spot?
     @State private var teachingDraft: SpotDraft?
     @State private var spotToConfirm: Spot?
+    @State private var spotOpenings = 0
+    @State private var pinOpenings = 0
     @State private var isSaving = false
     @State private var showsSpots = false
     
@@ -149,7 +151,7 @@ struct MapTab: View {
                         openedSpot = spot
                     }
                 )
-                .id(spot.id)
+                .id("\(spot.id ?? 0)-\(spotOpenings)")
             } else if let spot = logging {
                 LogChoiceModal(
                     onFound: {
@@ -205,6 +207,7 @@ struct MapTab: View {
                         )
                     }
                 )
+                .id(pinOpenings)
             } else {
                 HStack(alignment: .bottom) {
                     Spacer()
@@ -273,6 +276,16 @@ struct MapTab: View {
         .onChange(of: store.spots) {
             if let selected = selectedSpot {
                 selectedSpot = store.spots.first { $0.id == selected.id }
+            }
+        }
+        .onChange(of: selectedSpot == nil) {
+            if selectedSpot == nil {
+                spotOpenings += 1
+            }
+        }
+        .onChange(of: pendingCoordinate == nil) {
+            if pendingCoordinate == nil {
+                pinOpenings += 1
             }
         }
     }
