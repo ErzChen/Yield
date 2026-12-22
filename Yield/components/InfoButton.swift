@@ -35,7 +35,6 @@ struct InfoButton<Content: View>: View {
 
 struct InfoCard<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var appeared = false
     
     let title: String
     let content: Content
@@ -46,45 +45,35 @@ struct InfoCard<Content: View>: View {
     }
     
     var body: some View {
-        ZStack {
-            Color.overlay
-                .ignoresSafeArea()
-                .opacity(appeared ? 1 : 0)
-                .onTapGesture(perform: close)
+        PopupModal(
+            spacing: Size.medium,
+            onClosed: {
+                withoutAnimation { dismiss() }
+            }
+        ) {
+            close in
             
-            VStack(alignment: .leading, spacing: Size.medium) {
-                HStack {
-                    Text(title)
-                        .font(.besleyMedium(Font.title))
-                        .foregroundStyle(Color.textPrimary)
-                    Spacer()
-                    Button(action: close) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: Size.iconInline, weight: .semibold))
-                            .foregroundStyle(Color.textSecondary)
-                            .frame(width: Size.tapTarget, height: Size.tapTarget)
-                    }
-                }
-                
-                ViewThatFits(in: .vertical) {
-                    entries
-                    ScrollView {
-                        entries
-                    }
-                    .scrollIndicators(.hidden)
+            HStack {
+                Text(title)
+                    .font(.besleyMedium(Font.title))
+                    .foregroundStyle(Color.textPrimary)
+                Spacer()
+                Button {
+                    close()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: Size.iconInline, weight: .semibold))
+                        .foregroundStyle(Color.textSecondary)
+                        .frame(width: Size.tapTarget, height: Size.tapTarget)
                 }
             }
-            .padding(Size.extraLarge)
-            .frame(maxWidth: Size.infoCardMaxHeight)
-            .bordered(.surface, Radius.card)
-            .appShadow()
-            .padding(Size.pagePadding)
-            .scaleEffect(appeared ? 1 : 0.96)
-            .opacity(appeared ? 1 : 0)
-        }
-        .onAppear {
-            withAnimation(Motion.fade) {
-                appeared = true
+
+            ViewThatFits(in: .vertical) {
+                entries
+                ScrollView {
+                    entries
+                }
+                .scrollIndicators(.hidden)
             }
         }
     }
@@ -96,20 +85,6 @@ struct InfoCard<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    
-    private func close() {
-        withAnimation(Motion.fastFade) {
-            appeared = false
-        }
-        Task {
-            try? await Task.sleep(for: .milliseconds(150))
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                dismiss()
-            }
-        }
     }
 }
 

@@ -88,6 +88,23 @@ extension UserDatabase {
             return spot
         }
     }
+    
+    func renameSpot(_ id: Int64, to name: String) async throws {
+        try await queue.write {
+            db in
+            
+            _ = try Spot.filter(Column("id") == id)
+                .updateAll(db, Column("name").set(to: name))
+        }
+    }
+
+    func deleteSpot(_ id: Int64) async throws {
+        try await queue.write {
+            db in
+            
+            _ = try Spot.deleteOne(db, key: id)
+        }
+    }
 }
 
 // MARK: Finds and checks

@@ -166,7 +166,7 @@ struct FindInputModal: View {
     let onCancel: () -> Void
 
     var body: some View {
-        Modal(onClose: onCancel) {
+        SheetModal(onClose: onCancel) {
             HStack(spacing: Size.medium) {
                 SpeciesPhoto(speciesId: species.id, urlString: species.url)
                     .frame(width: Size.speciesThumb, height: Size.speciesThumb)

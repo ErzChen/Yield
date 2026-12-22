@@ -145,10 +145,19 @@ struct SpeciesReliabilityRow: View {
 
 struct SpotPage: View {
     @Environment(SpotStore.self) private var store
-    
-    let spot: Spot
+    @Environment(BannerCenter.self) private var banners
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var showsOptions = false
+    @State private var deleteRequested = false
     @State private var visibleRows = 5
     @State private var visibleDays = 10
+    
+    private var current: Spot {
+        store.spots.first { $0.id == spot.id } ?? spot
+    }
+    
+    let spot: Spot
     
     var body: some View {
         let days = store.days(for: spot)
@@ -157,7 +166,7 @@ struct SpotPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Size.extraLarge) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(spot.name)
+                    Text(current.name)
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
                     Text(days.isEmpty
@@ -264,9 +273,53 @@ struct SpotPage: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             DismissButton()
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        showsOptions = true
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(Color.textPrimary)
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $showsOptions, onDismiss: {
+            if deleteRequested {
+                deleteRequested = false
+                Task { await deleteSpot() }
+            }
+        }) {
+            SpotOptionsDialog(
+                spotName: current.name,
+                onRename: {
+                    name in
+                    
+                    Task {
+                        if await !store.rename(current, to: name) {
+                            banners.show("Rename failed", style: .failure)
+                        }
+                    }
+                },
+                onDelete: { deleteRequested = true }
+            )
+            .presentationBackground(.clear)
         }
         .task(id: rows.map(\.speciesId).sorted()) {
             await store.loadPhenology(for: spot)
+        }
+    }
+    
+    // MARK: Helpers
+    
+    private func deleteSpot() async {
+        if await store.delete(current) {
+            banners.show("Spot deleted")
+            dismiss()
+        } else {
+            banners.show("Delete failed", style: .failure)
         }
     }
 }

@@ -181,6 +181,39 @@ extension SpotStore {
             return false
         }
     }
+    
+    func rename(_ spot: Spot, to name: String) async -> Bool {
+        guard let id = spot.id else {
+            return false
+        }
+        do {
+            try await shared.renameSpot(id, to: name)
+            if let index = spots.firstIndex(where: { $0.id == id }) {
+                spots[index].name = name
+            }
+            return true
+        } catch {
+            print("Error renaming spot:", error)
+            return false
+        }
+    }
+
+    func delete(_ spot: Spot) async -> Bool {
+        guard let id = spot.id else {
+            return false
+        }
+        do {
+            try await shared.deleteSpot(id)
+            spots.removeAll { $0.id == id }
+            finds.removeAll { $0.spotId == id }
+            checks.removeAll { $0.spotId == id }
+            phenology[id] = nil
+            return true
+        } catch {
+            print("Error deleting spot:", error)
+            return false
+        }
+    }
 }
 
 // MARK: Spot Page

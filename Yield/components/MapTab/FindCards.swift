@@ -29,33 +29,28 @@ struct FindAlert: View {
     let onCancel: () -> Void
 
     var body: some View {
-        ZStack {
-            Color.overlay
-                .ignoresSafeArea()
-                .onTapGesture(perform: onCancel)
-
-            VStack(alignment: .leading, spacing: Size.large) {
-                Text("Add to \(spotName)?")
-                    .font(.besleyMedium(Font.subtitle))
-                    .foregroundStyle(Color.textPrimary)
-                FindSummary(find: find)
-                HStack(spacing: Size.small) {
-                    Button(action: onCancel) {
-                        Text("Cancel")
-                            .font(.manropeBold(Font.body))
-                            .foregroundStyle(Color.textPrimary)
-                            .frame(maxWidth: .infinity)
-                            .padding(Size.medium)
-                            .bordered(.background, Radius.tile)
-                    }
-                    CustomButton("Add find", action: onAdd)
+        PopupModal(onCancel: onCancel) {
+            close in
+            
+            Text("Add to \(spotName)?")
+                .font(.besleyMedium(Font.subtitle))
+                .foregroundStyle(Color.textPrimary)
+            FindSummary(find: find)
+            HStack(spacing: Size.small) {
+                Button {
+                    close(then: onCancel)
+                } label: {
+                    Text("Cancel")
+                        .font(.manropeBold(Font.body))
+                        .foregroundStyle(Color.textPrimary)
+                        .frame(maxWidth: .infinity)
+                        .padding(Size.medium)
+                        .bordered(.background, Radius.tile)
+                }
+                CustomButton("Add find") {
+                    close(then: onAdd)
                 }
             }
-            .padding(Size.extraLarge)
-            .bordered(.surface, Radius.card)
-            .appShadow()
-            .padding(Size.extraExtraLarge)
         }
-        
     }
 }
