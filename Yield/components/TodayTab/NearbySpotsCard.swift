@@ -49,7 +49,12 @@ struct NearbySpotsCard: View {
                     .foregroundStyle(Color.textPrimary)
                 ForEach(spots) {
                     spot in
-                    SpotsRow(spot: spot)
+
+                    NavigationLink {
+                        SpotPage(spot: spot)
+                    } label: {
+                        SpotsRow(spot: spot)
+                    }
                 }
             }
             .cardStyle()

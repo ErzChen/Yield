@@ -11,7 +11,8 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        manager.distanceFilter = 10
         status = manager.authorizationStatus
         #if DEBUG
         if let mock = Debug.mockCoordinate {
@@ -34,7 +35,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
         if status == .notDetermined {
             manager.requestWhenInUseAuthorization()
         } else if status == .authorizedWhenInUse || status == .authorizedAlways {
-            manager.requestLocation()
+            manager.startUpdatingLocation()
         }
     }
     
@@ -43,7 +44,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
         guard !isMocked else { return }
         status = manager.authorizationStatus
         if status == .authorizedWhenInUse || status == .authorizedAlways {
-            manager.requestLocation()
+            manager.startUpdatingLocation()
         }
     }
 

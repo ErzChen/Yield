@@ -33,30 +33,27 @@ final class UserDatabase {
                 table.column("created_at", .datetime).notNull()
             }
             
-            try db.create(table: "visit") {
-                table in
-
-                table.autoIncrementedPrimaryKey("id")
-                table.column("spot_id", .integer)
-                    .notNull()
-                    .indexed()
-                    .references("spot", onDelete: .cascade)
-                table.column("date", .datetime).notNull()
-                table.column("domains", .text).notNull()
-            }
-            
             try db.create(table: "find") {
                 table in
-
+                
                 table.autoIncrementedPrimaryKey("id")
-                table.column("visit_id", .integer)
-                    .notNull()
-                    .indexed()
-                    .references("visit", onDelete: .cascade)
+                table.column("spot_id", .integer).notNull().indexed()
+                    .references("spot", onDelete: .cascade)
+                table.column("day", .datetime).notNull()
                 table.column("species_id", .integer).notNull()
                 table.column("species_name", .text).notNull()
                 table.column("species_domain", .text).notNull()
                 table.column("amount", .integer).notNull()
+                table.uniqueKey(["spot_id", "day", "species_id"])
+            }
+            
+            try db.create(table: "checked") { table in
+                table.autoIncrementedPrimaryKey("id")
+                table.column("spot_id", .integer).notNull().indexed()
+                    .references("spot", onDelete: .cascade)
+                table.column("day", .datetime).notNull()
+                table.column("domain", .text).notNull()
+                table.uniqueKey(["spot_id", "day", "domain"])
             }
         }
         try! migrator.migrate(queue)
@@ -93,61 +90,57 @@ extension UserDatabase {
     }
 }
 
-// MARK: Visits
+// MARK: Finds and checks
 extension UserDatabase {
-    func fetchVisits() async throws -> [Visit] {
-        try await queue.read {
-            db in
-            
-            try Visit
-                .order(Column("date").desc)
-                .fetchAll(db)
-        }
-    }
-    
     func fetchFinds() async throws -> [Find] {
-        try await queue.read {
-            db in
-            
-            try Find
-                .fetchAll(db)
-        }
+        try await queue.read { db in try Find.fetchAll(db) }
     }
-    
-    func addVisit(
-        spotId: Int64,
-        domains: String,
-        date: Date,
-        finds: [NewFind]
-    ) async throws -> Visit {
+
+    func fetchChecks() async throws -> [Checked] {
+        try await queue.read { db in try Checked.fetchAll(db) }
+    }
+
+    func addFinds(spotId: Int64, date: Date, finds: [NewFind]) async throws {
+        let day = Calendar.current.startOfDay(for: date)
         try await queue.write {
             db in
             
-            var visit = Visit(
-                id: nil,
-                spotId: spotId,
-                date: date,
-                domains: domains
-            )
-            try visit.insert(db)
-            
-            guard let visitId = visit.id else {
-                throw DatabaseError(message: "Visit has no id after insert")
-            }
-            
             for item in finds {
-                var find = Find(
-                    visitId: visitId,
-                    speciesId: item.speciesId,
-                    speciesName: item.speciesName,
-                    speciesDomain: item.speciesDomain,
-                    amount: item.amount
-                )
-                
-                try find.insert(db)
+                if var existing = try Find
+                    .filter(Column("spot_id") == spotId
+                            && Column("day") == day
+                            && Column("species_id") == item.speciesId)
+                    .fetchOne(db) {
+                    existing.amount += item.amount
+                    try existing.update(db)
+                } else {
+                    var find = Find(
+                        id: nil, spotId: spotId, day: day,
+                        speciesId: item.speciesId, speciesName: item.speciesName,
+                        speciesDomain: item.speciesDomain, amount: item.amount
+                    )
+                    try find.insert(db)
+                }
             }
+        }
+    }
+
+    func addChecks(spotId: Int64, date: Date, domains: [String]) async throws {
+        let day = Calendar.current.startOfDay(for: date)
+        try await queue.write {
+            db in
             
-            return visit
+            for domain in domains {
+                let exists = try Checked
+                    .filter(Column("spot_id") == spotId
+                            && Column("day") == day
+                            && Column("domain") == domain)
+                    .fetchCount(db) > 0
+                if !exists {
+                    var check = Checked(id: nil, spotId: spotId, day: day, domain: domain)
+                    try check.insert(db)
+                }
+            }
         }
     }
 }

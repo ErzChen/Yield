@@ -97,60 +97,15 @@ struct EntryTab: View {
                             modeButton("Checked, nothing", false)
                         }
                         
-                        HStack {
-                            Text("Date")
-                                .font(.manropeRegular(Font.body))
-                                .foregroundStyle(Color.textSecondary)
-                            Spacer()
-                            DatePicker(
-                                "",
-                                selection: $date,
-                                in: ...Date.now,
-                                displayedComponents: .date
-                            )
-                            .labelsHidden()
-                        }
-                        .padding(Size.medium)
-                        .bordered(.surface, Radius.card)
+                        dateSection
                         
                         if hasFoundSpecies {
-                            VStack(alignment: .leading, spacing: Size.small) {
-                                Text("Finds")
-                                    .font(.besleyMedium(Font.heading))
-                                    .foregroundStyle(Color.textPrimary)
-                                
-                                if finds.isEmpty {
-                                    Text("Add the species you found")
-                                        .font(.manropeRegular(Font.bodySmall))
-                                        .foregroundStyle(Color.textSecondary)
-                                }
-                                
-                                ForEach($finds) {
-                                    $find in
-                                    
-                                    FindRow(find: $find, onRemove: {
-                                        finds.removeAll(where: { $0.id == find.id })
-                                    })
-                                }
-                                Button {
-                                    pickingSpecies = true
-                                } label: {
-                                    Text("Add species")
-                                        .font(.manropeBold(Font.body))
-                                        .foregroundStyle(Color.surface)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(Size.medium)
-                                        .background {
-                                            RoundedRectangle(cornerRadius: Radius.tile)
-                                                .fill(Color.accent)
-                                        }
-                                }
-                            }
+                            speciesMode
                         } else {
                             Text("What were you looking for?")
                                 .font(.manropeRegular(Font.body))
                                 .foregroundStyle(Color.textSecondary)
-                            DomainChips(selected: $domains)
+                            DomainPicker(selection: $domains, fill: Color.background)
                         }
                         
                         Button(action: save) {
@@ -197,6 +152,52 @@ struct EntryTab: View {
         }
     }
     
+    // MARK: Content
+    
+    private var dateSection: some View {
+        HStack {
+            Text("Date")
+                .font(.manropeRegular(Font.body))
+                .foregroundStyle(Color.textSecondary)
+            Spacer()
+            DatePicker(
+                "",
+                selection: $date,
+                in: ...Date.now,
+                displayedComponents: .date
+            )
+            .labelsHidden()
+        }
+        .padding(Size.medium)
+        .bordered(.surface, Radius.card)
+    }
+    
+    private var speciesMode: some View {
+        VStack(alignment: .leading, spacing: Size.small) {
+            Text("Finds")
+                .font(.besleyMedium(Font.heading))
+                .foregroundStyle(Color.textPrimary)
+            
+            if finds.isEmpty {
+                Text("Add the species you found")
+                    .font(.manropeRegular(Font.bodySmall))
+                    .foregroundStyle(Color.textSecondary)
+            }
+            
+            ForEach($finds) {
+                $find in
+                
+                FindRow(find: $find, onRemove: {
+                    finds.removeAll(where: { $0.id == find.id })
+                })
+            }
+            
+            CustomButton("Add species") {
+                pickingSpecies = true
+            }
+        }
+    }
+    
     // MARK: Helpers
     
     private func reset() {
@@ -224,7 +225,7 @@ struct EntryTab: View {
         
         isSaving = true
         Task {
-            let saved = await store.addVisit(
+            let saved = await store.addFinds(
                 to: spot,
                 domains: domainSet.sorted().joined(separator: ","),
                 date: savedDate,

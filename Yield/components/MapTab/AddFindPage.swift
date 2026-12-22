@@ -199,18 +199,8 @@ struct FindInputModal: View {
             }
             .padding(.top, Size.medium)
         } footer: {
-            Button {
+            CustomButton("Save find") {
                 onSave(amount)
-            } label: {
-                Text("Save find")
-                    .font(.manropeBold(Font.body))
-                    .foregroundStyle(Color.surface)
-                    .frame(maxWidth: .infinity)
-                    .padding(Size.medium)
-                    .background {
-                        RoundedRectangle(cornerRadius: Radius.tile)
-                            .fill(Color.accent)
-                    }
             }
         }
     }

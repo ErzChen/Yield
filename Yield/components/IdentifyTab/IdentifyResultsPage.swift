@@ -10,6 +10,7 @@ struct IdentifyResultsPage: View {
     @State private var refImages: [SpeciesImage] = []
     @State private var openedSpecies: SpeciesSummary?
     @State private var isLoadingRef = true
+    @State private var isAdding = false
 
     private var selectedMatch: SpeciesMatch? {
         result.matches.indices.contains(selectedIndex) ? result.matches[selectedIndex] : nil
@@ -30,14 +31,24 @@ struct IdentifyResultsPage: View {
 
                     warning
                     chooser
-                    openButton(match)
+                    CustomButton(
+                        "Open \(match.species.common_name)",
+                        color: Color.accent
+                    ) {
+                        openedSpecies = match.species
+                    }
+                    CustomButton("Add to a spot") {
+                        isAdding = true
+                    }
                 } else {
                     Text("No matches")
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
 
                     noMatchCard
-                    backButton
+                    CustomButton("Back to photos") {
+                        dismiss()
+                    }
                 }
             }
             .padding(.horizontal, Size.pagePadding)
@@ -51,6 +62,13 @@ struct IdentifyResultsPage: View {
             species in
 
             SpeciesDetailView(species: species)
+        }
+        .navigationDestination(isPresented: $isAdding) {
+            if let match = selectedMatch {
+                AddToSpotPage(species: match.species) {
+                    isAdding = false
+                }
+            }
         }
         .toolbar {
             DismissButton()
@@ -113,7 +131,7 @@ struct IdentifyResultsPage: View {
                             if let credit = image.attribution {
                                 Text(credit)
                                     .font(.manropeRegular(Font.caption))
-                                    .foregroundStyle(Color.surface)
+                                    .foregroundStyle(Color.onImage)
                                     .padding(Size.small)
                                     .background(Color.overlay)
                             }
@@ -134,7 +152,7 @@ struct IdentifyResultsPage: View {
     private func galleryLabel(_ text: String) -> some View {
         Text(text)
             .font(.manropeBold(Font.caption))
-            .foregroundStyle(Color.surface)
+            .foregroundStyle(Color.onImage)
             .lineLimit(1)
             .padding(.horizontal, Size.medium)
             .padding(.vertical, Size.extraSmall)
@@ -196,24 +214,6 @@ struct IdentifyResultsPage: View {
                 }
                 .padding(.trailing, Size.large)
             }
-    }
-
-    private func openButton(_ match: SpeciesMatch) -> some View {
-        Button {
-            openedSpecies = match.species
-        } label: {
-            Text("Open \(match.species.common_name)")
-                .font(.manropeBold(Font.body))
-                .foregroundStyle(Color.surface)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .padding(Size.medium)
-                .background {
-                    RoundedRectangle(cornerRadius: Radius.tile)
-                        .fill(Color.accent)
-                }
-        }
     }
     
     private var noMatchCard: some View {
@@ -324,22 +324,6 @@ struct IdentifyResultsPage: View {
             Text(text)
                 .font(.manropeRegular(Font.body))
                 .foregroundStyle(Color.textPrimary)
-        }
-    }
-
-    private var backButton: some View {
-        Button {
-            dismiss()
-        } label: {
-            Text("Back to photos")
-                .font(.manropeBold(Font.body))
-                .foregroundStyle(Color.surface)
-                .frame(maxWidth: .infinity)
-                .padding(Size.medium)
-                .background {
-                    RoundedRectangle(cornerRadius: Radius.tile)
-                        .fill(Color.accent)
-                }
         }
     }
 

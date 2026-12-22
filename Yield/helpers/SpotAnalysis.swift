@@ -61,62 +61,26 @@ func median(_ num: [Int]) -> Int? {
 
 func typicalAmount(
     speciesId: Int,
-    visits: [Visit],
     finds: [Find]
 ) -> Int? {
-    let days = Dictionary(grouping: visits) {
-        Calendar.current.startOfDay(for: $0.date)
-    }
-    
-    let perDay: [Int] = days.values.compactMap {
-        dayVisits in
-        
-        let ids = Set(dayVisits.compactMap { $0.id })
-        let total = finds.filter {
-            $0.speciesId == speciesId && ids.contains($0.visitId)
-        }.map {
-            $0.amount
-        }.reduce(0, +)
-        
-        return total > 0 ? total : nil
-    }
-    
-    return perDay.isEmpty ? nil : perDay.sorted()[perDay.count / 2]
+    median(finds.filter { $0.speciesId == speciesId }.map(\.amount))
 }
 
 func timingWindow(
     speciesId: Int,
-    visits: [Visit],
     finds: [Find]
 ) -> TimingWindow? {
-    let foundVisitIds = Set(
-        finds.filter {
-            $0.speciesId == speciesId
-        }.map {
-            $0.visitId
-        }
-    )
-    
-    let dates = visits.filter {
-        visit in
-        
-        guard let id = visit.id else {
-            return false
-        }
-        return foundVisitIds.contains(id)
-    }.map { $0.date }
-    
+    let dates = finds.filter { $0.speciesId == speciesId }.map(\.day)
     let byYear = Dictionary(grouping: dates) {
         Calendar.current.component(.year, from: $0)
     }
-    
     let starts = byYear.values.compactMap { $0.min() }.map(dayOfYear)
     let ends = byYear.values.compactMap { $0.max() }.map(dayOfYear)
-
+    
     guard let start = median(starts), let end = median(ends) else {
         return nil
     }
-
+    
     return TimingWindow(start: start, end: end, years: byYear.count)
 }
 
@@ -141,123 +105,69 @@ func wilsonInterval(
 func reliability(
     speciesId: Int,
     domain: String,
-    visits: [Visit],
     finds: [Find],
+    checks: [Checked],
     phenology: [Int: Double]? = nil,
     minPhenology: Double = 0.2,
     window: TimingWindow? = nil,
     windowMargin: Int = 21
 ) -> Reliability {
-    let relevant = visits.filter {
-        $0.domains.split(separator: ",").map(String.init).contains(domain)
-    }
-    
-    let foundVisitIds = Set(
-        finds
-            .filter { $0.speciesId == speciesId }
-            .map { $0.visitId }
-    )
-    
-    let days = Dictionary(grouping: relevant) {
-        Calendar.current.startOfDay(for: $0.date)
-    }
-    
-    var found = 0
-    var total = 0
-    var foundWeight = 0.0
-    var totalWeight = 0.0
-    
-    for (date, dayVisits) in days {
-        let hasFind = dayVisits.contains {
-            visit in
-            
-            guard let id = visit.id else {
-                return false
-            }
-            return foundVisitIds.contains(id)
-        }
-        
-        if hasFind {
-            found += 1
-            total += 1
-            foundWeight += 1
-            totalWeight += 1
+    let foundDays = Set(finds.filter { $0.speciesId == speciesId }.map(\.day))
+    let lookedDays = Set(finds.filter { $0.speciesDomain == domain }.map(\.day))
+        .union(checks.filter { $0.domain == domain }.map(\.day))
+
+    var found = 0, total = 0
+    var foundWeight = 0.0, totalWeight = 0.0
+
+    for day in lookedDays {
+        if foundDays.contains(day) {
+            found += 1; total += 1
+            foundWeight += 1; totalWeight += 1
             continue
         }
-        
+
         var weight = 1.0
         if let phenology {
-            weight = dayVisits.map { phenology[currentWeek($0.date)] ?? 0 }.max() ?? 0
+            weight = phenology[currentWeek(day)] ?? 0
         } else if let window, window.years >= 2 {
-            let day = dayOfYear(date)
-            let inWindow = day >= window.start - windowMargin && day <= window.end + windowMargin
-            weight = inWindow ? 1 : 0
+            let d = dayOfYear(day)
+            weight = (d >= window.start - windowMargin && d <= window.end + windowMargin) ? 1 : 0
         }
-        if weight < minPhenology {
-            continue
-        }
-        
+        if weight < minPhenology { continue }
+
         total += 1
         totalWeight += weight
     }
-    
-    return Reliability(
-        found: found,
-        total: total,
-        foundWeight: foundWeight,
-        totalWeight: totalWeight
-    )
+
+    return Reliability(found: found, total: total,
+                       foundWeight: foundWeight, totalWeight: totalWeight)
 }
 
 func speciesReliabilities(
-    visits: [Visit],
     finds: [Find],
+    checks: [Checked],
     phenology: [Int: [Int: Double]] = [:]
 ) -> [SpeciesReliability] {
-    let visitIds = Set(visits.compactMap { $0.id })
-    let spotFinds = finds.filter { visitIds.contains($0.visitId) }
-    let bySpecies = Dictionary(grouping: spotFinds) { $0.speciesId }
-    
-    return bySpecies.compactMap {
-        (speciesId, group) in
-        
+    Dictionary(grouping: finds) { $0.speciesId }.compactMap { (speciesId, group) in
         guard let first = group.first else {
             return nil
         }
-        
-        let amount = typicalAmount(
-            speciesId: speciesId,
-            visits: visits,
-            finds: spotFinds
-        )
-        
-        let timing = timingWindow(
-            speciesId: speciesId,
-            visits: visits,
-            finds: spotFinds
-        )
-        
+        let timing = timingWindow(speciesId: speciesId, finds: finds)
         let stats = reliability(
-            speciesId: speciesId,
-            domain: first.speciesDomain,
-            visits: visits,
-            finds: spotFinds,
-            phenology: phenology[speciesId],
-            window: timing
+            speciesId: speciesId, domain: first.speciesDomain,
+            finds: finds, checks: checks,
+            phenology: phenology[speciesId], window: timing
         )
-        
         return SpeciesReliability(
-            speciesId: speciesId,
-            name: first.speciesName,
-            domain: first.speciesDomain,
+            speciesId: speciesId, name: first.speciesName, domain: first.speciesDomain,
             reliability: stats,
-            typicalAmount: amount,
-            timing: timing,
+            typicalAmount: typicalAmount(speciesId: speciesId, finds: finds),
+            timing: timing
         )
     }
     .sorted {
         first, second in
-
+        
         if first.reliability.score != second.reliability.score {
             return first.reliability.score > second.reliability.score
         }
@@ -295,44 +205,19 @@ private struct FindDay: Hashable {
     let domain: String
 }
 
-func findDaysByMonth(visits: [Visit], finds: [Find]) -> [MonthCount] {
-    let visitById = Dictionary(
-        uniqueKeysWithValues: visits.compactMap {
-            visit in
-            
-            visit.id.map { ($0, visit) }
-        }
-    )
-    
-    let findDays: Set<FindDay> = Set(
-        finds.compactMap {
-            find in
-            
-            guard let visit = visitById[find.visitId] else {
-                return nil
-            }
-            return FindDay(
-                spotId: visit.spotId,
-                day: Calendar.current.startOfDay(for: visit.date),
-                domain: find.speciesDomain
-            )
-        }
-    )
-    
+func findDaysByMonth(finds: [Find]) -> [MonthCount] {
+    let findDays = Set(finds.map {
+        FindDay(spotId: $0.spotId, day: $0.day, domain: $0.speciesDomain)
+    })
     let daysByMonth = Dictionary(grouping: findDays) {
         Calendar.current.component(.month, from: $0.day)
     }
-    
     var result: [MonthCount] = []
-    
     for (month, days) in daysByMonth {
-        let daysByDomain = Dictionary(grouping: days, by: \.domain)
-        
-        for (domain, days) in daysByDomain {
-            result.append(MonthCount(month: month, domain: domain, days: days.count))
+        for (domain, group) in Dictionary(grouping: days, by: \.domain) {
+            result.append(MonthCount(month: month, domain: domain, days: group.count))
         }
     }
-    
     return result
 }
 
@@ -340,85 +225,232 @@ func monthLetter(_ month: Int) -> String {
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]
 }
 
-#if DEBUG
-func daysAgo(_ n: Int) -> Date {
-    return Calendar.current.date(byAdding: .day, value: -n, to: .now)!
+// MARK: Heatmap
+struct HeatCell {
+    let found: Int
+    let looked: Int
+
+    var rate: Double { looked > 0 ? Double(found) / Double(looked) : 0 }
 }
 
-func checkReliability() {
-    let visits = [
-        Visit(id: 1, spotId: 1, date: daysAgo(10), domains: "fungi"),
-        Visit(id: 2, spotId: 1, date: daysAgo(7), domains: "fungi"),
-        Visit(id: 3, spotId: 1, date: daysAgo(5), domains: "fish"),
-        Visit(id: 4, spotId: 1, date: daysAgo(3), domains: "fungi,plant"),
-        Visit(id: 5, spotId: 1, date: daysAgo(3), domains: "fungi"),
-    ]
-    
-    let finds = [
-        Find(
-            id: 1,
-            visitId: 1,
-            speciesId: 100,
-            speciesName: "Morel",
-            speciesDomain: "fungi",
-            amount: 1
-        ),
-        Find(
-            id: 2,
-            visitId: 4,
-            speciesId: 100,
-            speciesName: "Morel",
-            speciesDomain: "fungi",
-            amount: 1
-        ),
-        Find(
-            id: 3,
-            visitId: 5,
-            speciesId: 200,
-            speciesName: "Chanterelle",
-            speciesDomain: "fungi",
-            amount: 1
-        ),
-        Find(
-            id: 4,
-            visitId: 99,
-            speciesId: 100,
-            speciesName: "Morel",
-            speciesDomain: "fungi",
-            amount: 1
-        ),
-    ]
-    
-    let morel = reliability(speciesId: 100, domain: "fungi", visits: visits, finds: finds)
-    let chanterelle = reliability(speciesId: 200, domain: "fungi", visits: visits, finds: finds)
-    print("morel", morel.found, morel.total)
-    print("chanterelle", chanterelle.found, chanterelle.total)
-    for row in speciesReliabilities(visits: visits, finds: finds) {
-        print(row.name, row.reliability.found, row.reliability.total)
-    }
-    let half = Dictionary(uniqueKeysWithValues: (1...52).map { ($0, 0.5) })
+struct HeatRow: Identifiable {
+    let speciesId: Int
+    let name: String
+    let domain: String
+    let cells: [HeatCell]
 
-    let a = reliability(speciesId: 100, domain: "fungi", visits: visits, finds: finds)
-    let b = reliability(speciesId: 100, domain: "fungi", visits: visits, finds: finds, phenology: [:])
-    let c = reliability(speciesId: 100, domain: "fungi", visits: visits, finds: finds, phenology: half)
-
-    print(a.found, a.total, a.score)
-    print(b.found, b.total, b.score)
-    print(c.found, c.total, c.score)
-    for row in speciesReliabilities(visits: visits, finds: finds, phenology: [100: half]) {
-        print(row.name, row.reliability.found, row.reliability.total, row.reliability.score)
-    }
-    print("morel amount", typicalAmount(speciesId: 100, visits: visits, finds: finds) as Any)
-    print(wilsonInterval(successes: 3, trials: 3))
-    print(wilsonInterval(successes: 9, trials: 9))
-    print(wilsonInterval(successes: 2, trials: 4))
-    print(wilsonInterval(successes: 0, trials: 0))
-    let spots = [
-        Spot(id: 1, name: "Far", latitude: 45.0, longitude: -79.0, createdAt: .now),
-        Spot(id: 2, name: "Mid", latitude: 43.7, longitude: -80.2, createdAt: .now),
-        Spot(id: 3, name: "Near", latitude: 43.55, longitude: -80.25, createdAt: .now)
-    ]
-    print(nearestSpots(spots, to: CLLocationCoordinate2D(latitude: 43.5448, longitude: -80.2482)).map(\.name))
-    print(nearestSpots(spots, to: CLLocationCoordinate2D(latitude: 43.5448, longitude: -80.2482), limit: 2).map(\.name))
+    var id: Int { speciesId }
+    var firstMonth: Int { cells.firstIndex { $0.found > 0 } ?? 12 }
 }
-#endif
+
+private struct SpotDay: Hashable {
+    let spotId: Int64
+    let day: Date
+}
+
+func heatRows(finds: [Find], checks: [Checked]) -> [HeatRow] {
+    let calendar = Calendar.current
+
+    return Dictionary(grouping: finds, by: \.speciesId).compactMap {
+        speciesId, group -> HeatRow? in
+        
+        guard let first = group.first else {
+            return nil
+        }
+        let domain = first.speciesDomain
+        let spotIds = Set(group.map(\.spotId))
+        let foundDays = Set(group.map {
+            SpotDay(spotId: $0.spotId, day: $0.day)
+        })
+
+        var lookedDays = Set(finds
+            .filter {
+                $0.speciesDomain == domain && spotIds.contains($0.spotId)
+            }.map {
+                SpotDay(spotId: $0.spotId, day: $0.day)
+            }
+        )
+        lookedDays.formUnion(checks
+            .filter {
+                $0.domain == domain && spotIds.contains($0.spotId)
+            }.map {
+                SpotDay(spotId: $0.spotId, day: $0.day)
+            }
+        )
+
+        let cells = (1...12).map { month in
+            HeatCell(
+                found: foundDays.filter {
+                    calendar.component(.month, from: $0.day) == month
+                }.count,
+                looked: lookedDays.filter {
+                    calendar.component(.month, from: $0.day) == month
+                }.count
+            )
+        }
+        return HeatRow(
+            speciesId: speciesId,
+            name: first.speciesName,
+            domain: domain,
+            cells: cells
+        )
+    }
+    .sorted { ($0.firstMonth, $0.name) < ($1.firstMonth, $1.name) }
+}
+
+// MARK: Almanac
+struct Outlook: Identifiable {
+    let speciesId: Int
+    let spotId: Int64
+    let name: String
+    let start: Int
+    let end: Int
+    let daysUntil: Int
+    let foundYears: Int
+    let lookedYears: Int
+    let typicalAmount: Int?
+
+    var id: String { "\(speciesId)-\(spotId)" }
+}
+
+struct SpeciesYear: Identifiable {
+    let speciesId: Int
+    let name: String
+    let first: Date
+    let last: Date
+    let days: Int
+    let total: Int
+    let note: String?
+
+    var id: Int { speciesId }
+}
+
+struct MonthLog: Identifiable {
+    let month: Int
+    let names: [String]
+
+    var id: Int { month }
+}
+
+struct YearReview {
+    let daysOut: Int
+    let findDays: Int
+    let spotCount: Int
+    let species: [SpeciesYear]
+    let months: [MonthLog]
+    let missed: [SpeciesYear]
+}
+
+private struct SpotSpecies: Hashable {
+    let speciesId: Int
+    let spotId: Int64
+}
+
+private func yearOf(_ date: Date) -> Int {
+    Calendar.current.component(.year, from: date)
+}
+
+func loggedYears(finds: [Find], checks: [Checked]) -> [Int] {
+    let days = finds.map(\.day) + checks.map(\.day)
+    return Set(days.map(yearOf)).sorted(by: >)
+}
+
+private func seasonDay(_ date: Date) -> Int {
+    let calendar = Calendar.current
+    let parts = calendar.dateComponents([.month, .day], from: date)
+    let fixed = calendar.date(from: DateComponents(year: 2025, month: parts.month, day: parts.day))
+    return dayOfYear(fixed ?? date)
+}
+
+func outlook(finds: [Find], checks: [Checked], today: Date = .now, horizon: Int = 60) -> [Outlook] {
+    let now = seasonDay(today)
+    let groups = Dictionary(grouping: finds) { SpotSpecies(speciesId: $0.speciesId, spotId: $0.spotId) }
+
+    let items: [Outlook] = groups.compactMap { key, group -> Outlook? in
+        guard let first = group.first else {
+            return nil
+        }
+        let byYear = Dictionary(grouping: group) { yearOf($0.day) }
+        let starts = byYear.values.compactMap { $0.map { seasonDay($0.day) }.min() }
+        let ends = byYear.values.compactMap { $0.map { seasonDay($0.day) }.max() }
+        guard let start = median(starts), let end = median(ends) else {
+            return nil
+        }
+
+        let sinceOpening = (now - (start - 7) + 730) % 365
+        let isActive = sinceOpening <= end - start + 14
+        let daysUntil = isActive ? 0 : (start - now + 365) % 365
+        guard daysUntil <= horizon else {
+            return nil
+        }
+
+        let lookedDays = finds.filter { $0.spotId == key.spotId && $0.speciesDomain == first.speciesDomain }.map(\.day)
+            + checks.filter { $0.spotId == key.spotId && $0.domain == first.speciesDomain }.map(\.day)
+        let inWindow = lookedDays.filter {
+            let day = seasonDay($0)
+            return day >= start - 14 && day <= end + 14
+        }
+        let lookedYears = Set(inWindow.map(yearOf)).union(byYear.keys)
+
+        return Outlook(
+            speciesId: key.speciesId, spotId: key.spotId, name: first.speciesName,
+            start: start, end: end, daysUntil: daysUntil,
+            foundYears: byYear.count, lookedYears: lookedYears.count,
+            typicalAmount: median(group.map(\.amount))
+        )
+    }
+
+    return items.sorted {
+        if $0.daysUntil != $1.daysUntil { return $0.daysUntil < $1.daysUntil }
+        if $0.foundYears != $1.foundYears { return $0.foundYears > $1.foundYears }
+        return $0.name < $1.name
+    }
+}
+
+private func speciesYears(_ finds: [Find], previous: [Find], year: Int) -> [SpeciesYear] {
+    Dictionary(grouping: finds, by: \.speciesId).compactMap { speciesId, group -> SpeciesYear? in
+        let days = group.map(\.day).sorted()
+        guard let name = group.first?.speciesName, let first = days.first, let last = days.last else {
+            return nil
+        }
+
+        var note: String?
+        if let before = previous.filter({ $0.speciesId == speciesId }).map(\.day).min() {
+            let shift = seasonDay(first) - seasonDay(before)
+            let unit = abs(shift) == 1 ? "day" : "days"
+            note = shift == 0
+                ? "First find on the same date as \(year - 1)"
+                : "First find \(abs(shift)) \(unit) \(shift < 0 ? "earlier" : "later") than \(year - 1)"
+        }
+
+        return SpeciesYear(
+            speciesId: speciesId, name: name, first: first, last: last,
+            days: Set(days).count, total: group.map(\.amount).reduce(0, +), note: note
+        )
+    }
+    .sorted {
+        if $0.first != $1.first { return $0.first < $1.first }
+        return $0.name < $1.name
+    }
+}
+
+func yearReview(year: Int, finds: [Find], checks: [Checked]) -> YearReview {
+    let yearFinds = finds.filter { yearOf($0.day) == year }
+    let yearChecks = checks.filter { yearOf($0.day) == year }
+    let previous = finds.filter { yearOf($0.day) == year - 1 }
+    let findDays = Set(yearFinds.map(\.day))
+    let found = Set(yearFinds.map(\.speciesId))
+
+    let months = Dictionary(grouping: yearFinds) { Calendar.current.component(.month, from: $0.day) }
+        .map { MonthLog(month: $0.key, names: Set($0.value.map(\.speciesName)).sorted()) }
+        .sorted { $0.month < $1.month }
+
+    return YearReview(
+        daysOut: findDays.union(yearChecks.map(\.day)).count,
+        findDays: findDays.count,
+        spotCount: Set(yearFinds.map(\.spotId)).union(yearChecks.map(\.spotId)).count,
+        species: speciesYears(yearFinds, previous: previous, year: year),
+        months: months,
+        missed: speciesYears(previous.filter { !found.contains($0.speciesId) }, previous: [], year: year - 1)
+    )
+}

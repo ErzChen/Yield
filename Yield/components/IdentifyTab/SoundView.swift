@@ -25,9 +25,10 @@ struct PickedVideo: Transferable {
 
 struct SoundView: View {
     @State private var listener = SoundListener()
+    @State private var videoItem: PhotosPickerItem?
+    @State private var addingSpecies: SpeciesSummary?
     @State private var isImporting = false
     @State private var isPickingVideo = false
-    @State private var videoItem: PhotosPickerItem?
     
     private var hint: String {
         if listener.isListening {
@@ -48,6 +49,13 @@ struct SoundView: View {
             }
 
             controls
+        }
+        .navigationDestination(item: $addingSpecies) {
+            species in
+            
+            AddToSpotPage(species: species) {
+                addingSpecies = nil
+            }
         }
         .onDisappear {
             listener.stop()
@@ -103,7 +111,9 @@ struct SoundView: View {
         ) + listener.levels
 
         return HStack(spacing: 3) {
-            ForEach(bars.indices, id: \.self) { index in
+            ForEach(bars.indices, id: \.self) {
+                index in
+                
                 let level = CGFloat(bars[index])
                 Capsule()
                     .fill(Color.accent)
@@ -121,18 +131,32 @@ struct SoundView: View {
                     .font(.besleyMedium(Font.heading))
                     .foregroundStyle(Color.textPrimary)
 
-                ForEach(listener.matches) { match in
-                    NavigationLink {
-                        SpeciesDetailView(species: match.species)
-                    } label: {
-                        SpeciesRowCard(species: match.species)
-                            .overlay(alignment: .trailing) {
-                                Text("\(Int((match.confidence * 100).rounded()))%")
-                                    .font(.manropeMedium(Font.bodySmall))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Color.textSecondary)
-                                    .padding(.trailing, Size.large)
-                            }
+                ForEach(listener.matches) {
+                    match in
+                    
+                    HStack(spacing: Size.small) {
+                        NavigationLink {
+                            SpeciesDetailView(species: match.species)
+                        } label: {
+                            SpeciesRowCard(species: match.species)
+                                .overlay(alignment: .trailing) {
+                                    Text("\(Int((match.confidence * 100).rounded()))%")
+                                        .font(.manropeMedium(Font.bodySmall))
+                                        .monospacedDigit()
+                                        .foregroundStyle(Color.textSecondary)
+                                        .padding(.trailing, Size.large)
+                                }
+                        }
+                        
+                        Button {
+                            addingSpecies = match.species
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: Size.iconInline, weight: .semibold))
+                                .foregroundStyle(Color.surface)
+                                .frame(width: Size.tapTarget, height: Size.tapTarget)
+                                .background(Circle().fill(Color.accent))
+                        }
                     }
                 }
             }

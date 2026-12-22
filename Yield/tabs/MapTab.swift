@@ -12,6 +12,7 @@ struct SpotDraft: Hashable {
 }
 
 struct MapTab: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(LocationManager.self) private var location
     @Environment(SpotStore.self) private var store
     @Environment(BannerCenter.self) private var banners
@@ -25,7 +26,11 @@ struct MapTab: View {
     @State private var checkingNothing: Spot?
     @State private var openedSpot: Spot?
     @State private var teachingDraft: SpotDraft?
+    @State private var spotToConfirm: Spot?
     @State private var isSaving = false
+    
+    var find: DraftFind? = nil
+    var onSaved: () -> Void = {}
     
     var body: some View {
         NavigationStack {
@@ -33,12 +38,12 @@ struct MapTab: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(item: $addingTo) {
                     spot in
-
+                    
                     AddFindPage(spotName: spot.name) {
                         species, amount in
-
+                        
                         Task {
-                            let saved = await store.addVisit(
+                            let saved = await store.addFinds(
                                 to: spot,
                                 domains: species.domain,
                                 finds: [NewFind(
@@ -60,7 +65,7 @@ struct MapTab: View {
                 }
                 .navigationDestination(item: $teachingDraft) {
                     draft in
-
+                    
                     TeachSpotPage(
                         name: draft.name,
                         coordinate: draft.coordinate,
@@ -74,29 +79,50 @@ struct MapTab: View {
                 }
         }
     }
-
+    
+    // MARK: Content
+    
     private var mapView: some View {
-        Map(position: $position) {
-            UserAnnotation()
-            ForEach(store.spots) {
-                spot in
-                
-                Annotation(spot.name, coordinate: spot.coordinate) {
-                    Button {
-                        pendingCoordinate = nil
-                        withAnimation(Motion.panel) {
-                            selectedSpot = spot
+        MapReader {
+            proxy in
+            
+            Map(position: $position) {
+                UserAnnotation()
+                ForEach(store.spots) {
+                    spot in
+                    
+                    Annotation(spot.name, coordinate: spot.coordinate) {
+                        Button {
+                            pendingCoordinate = nil
+                            if find != nil {
+                                spotToConfirm = spot
+                            } else {
+                                withAnimation(Motion.panel) {
+                                    selectedSpot = spot
+                                }
+                            }
+                        } label: {
+                            Pin
+                                .frame(width: Size.tapTarget, height: Size.tapTarget)
+                                .contentShape(Rectangle())
                         }
-                    } label: {
+                    }
+                    if find != nil {
+                        MapCircle(center: spot.coordinate, radius: SpotStore.minimumDistance)
+                            .foregroundStyle(Color.failure.opacity(0.3))
+                    }
+                }
+                if let pending = pendingCoordinate {
+                    Annotation("New spot", coordinate: pending) {
                         Pin
-                            .frame(width: Size.tapTarget, height: Size.tapTarget)
-                            .contentShape(Rectangle())
                     }
                 }
             }
-            if let pending = pendingCoordinate {
-                Annotation("New spot", coordinate: pending) {
-                    Pin
+            .onTapGesture {
+                point in
+                
+                if let coordinate = proxy.convert(point, from: .local) {
+                    placePin(at: coordinate)
                 }
             }
         }
@@ -193,6 +219,52 @@ struct MapTab: View {
                 }
             }
         }
+        .overlay(alignment: .top) {
+            VStack(spacing: Size.small) {
+                if let find {
+                    VStack(alignment: .leading, spacing: Size.small) {
+                        HStack {
+                            FindSummary(find: find)
+                            Button {
+                                dismiss()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .foregroundStyle(Color.textSecondary)
+                                    .frame(width: Size.tapTarget, height: Size.tapTarget)
+                            }
+                        }
+                        Text("Tap a spot, or tap the map to pin a new one")
+                            .font(.manropeRegular(Font.bodySmall))
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    .padding(Size.medium)
+                    .bordered(.surface, Radius.card)
+
+                    if let banner = banners.current {
+                        BannerView(banner: banner)
+                    }
+                }
+            }
+            .padding(Size.pagePadding)
+        }
+        .overlay {
+            if let find, let spot = spotToConfirm {
+                FindAlert(
+                    find: find,
+                    spotName: spot.name,
+                    onAdd: {
+                        spotToConfirm = nil
+                        Task { await savePending(to: spot) }
+                    },
+                    onCancel: { spotToConfirm = nil }
+                )
+            }
+        }
+        .onAppear {
+            if find != nil {
+                position = .automatic
+            }
+        }
     }
     
     private var Pin: some View {
@@ -204,8 +276,17 @@ struct MapTab: View {
             .appShadow()
     }
     
+    // MARK: Helpers
+    
     private func startPending() {
         guard let coordinate = location.coordinate else {
+            return
+        }
+        if let existing = store.spot(near: coordinate) {
+            banners.show("Too close to \(existing.name)", style: .info)
+            withAnimation(Motion.panel) {
+                selectedSpot = existing
+            }
             return
         }
         newName = ""
@@ -213,38 +294,41 @@ struct MapTab: View {
             pendingCoordinate = coordinate
         }
     }
-
+    
     private func cancelPending() {
         withAnimation(Motion.panel) {
             pendingCoordinate = nil
         }
         newName = ""
     }
-
+    
     private func closeSpot() {
         withAnimation(Motion.panel) {
             selectedSpot = nil
         }
     }
-
+    
     private func saveSpot() async {
-        guard let coordinate = pendingCoordinate, !isSaving else {
-            return
-        }
+        guard let coordinate = pendingCoordinate, !isSaving else { return }
 
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = trimmed.isEmpty ? "Unnamed spot" : trimmed
-        
         isSaving = true
-        let newSpot = await store.add(name, at: coordinate)
-        isSaving = false
-        banners.show(newSpot != nil ? "Spot pinned" : "Save failed", style: newSpot != nil ? BannerStyle.success : BannerStyle.failure)
-        if newSpot != nil {
-            withAnimation(Motion.panel) {
-                pendingCoordinate = nil
-            }
-            newName = ""
-            teachingDraft = nil
+        defer { isSaving = false }
+
+        guard let newSpot = await store.add(trimmed.isEmpty ? "Unnamed spot" : trimmed, at: coordinate) else {
+            banners.show("Save failed", style: .failure)
+            return
+        }
+        withAnimation(Motion.panel) {
+            pendingCoordinate = nil
+        }
+        newName = ""
+        teachingDraft = nil
+
+        if find != nil {
+            spotToConfirm = newSpot
+        } else {
+            banners.show("Spot pinned")
         }
     }
     
@@ -256,7 +340,7 @@ struct MapTab: View {
     
     private func saveNothing(for spot: Spot, domains: Set<String>) async {
         isSaving = true
-        let saved = await store.addVisit(to: spot, domains: domains.sorted().joined(separator: ","), finds: [])
+        let saved = await store.addFinds(to: spot, domains: domains.sorted().joined(separator: ","), finds: [])
         isSaving = false
         banners.show(saved ? "Visit saved" : "Save failed", style: saved ? BannerStyle.success : BannerStyle.failure)
         if saved {
@@ -264,6 +348,39 @@ struct MapTab: View {
                 checkingNothing = nil
                 selectedSpot = spot
             }
+        }
+    }
+    
+    private func placePin(at coordinate: CLLocationCoordinate2D) {
+        guard spotToConfirm == nil, logging == nil, checkingNothing == nil else {
+            return
+        }
+        
+        if let existing = store.spot(near: coordinate) {
+            if find != nil {
+                spotToConfirm = existing
+            } else {
+                withAnimation(Motion.panel) {
+                    pendingCoordinate = nil
+                    selectedSpot = existing
+                }
+            }
+            return
+        }
+        
+        withAnimation(Motion.panel) {
+            selectedSpot = nil
+            pendingCoordinate = coordinate
+        }
+    }
+
+    private func savePending(to spot: Spot) async {
+        guard let find else { return }
+        let saved = await store.logFind(find.species, amount: find.amount, to: spot)
+        banners.show(saved ? "Visit saved" : "Save failed", style: saved ? .success : .failure)
+        if saved {
+            onSaved()
+            dismiss()
         }
     }
 }

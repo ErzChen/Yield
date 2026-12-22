@@ -76,6 +76,7 @@ struct SpeciesDetailView: View {
     @State private var season = SeasonCurve(levels: [], radius: 0, totalObs: 0)
     @State private var loaded = false
     @State private var selectedLookalike: SpeciesSummary?
+    @State private var isAdding = false
     
     let species: SpeciesSummary
     
@@ -114,6 +115,9 @@ struct SpeciesDetailView: View {
                         .clipShape(RoundedRectangle(cornerRadius: Radius.card))
                     }
                 }
+                CustomButton("Add to a spot") {
+                    isAdding = true
+                }
                 seasonChart
                 infoSection
             }
@@ -126,6 +130,11 @@ struct SpeciesDetailView: View {
             species in
             
             SpeciesDetailView(species: species)
+        }
+        .navigationDestination(isPresented: $isAdding) {
+            AddToSpotPage(species: species) {
+                isAdding = false
+            }
         }
         .toolbar {
             DismissButton()
@@ -163,7 +172,7 @@ struct SpeciesDetailView: View {
                             if let credit = img.attribution {
                                 Text(credit)
                                     .font(.manropeRegular(Font.caption))
-                                    .foregroundStyle(Color.surface)
+                                    .foregroundStyle(Color.onImage)
                                     .padding(Size.small)
                                     .background(Color.overlay)
                             }

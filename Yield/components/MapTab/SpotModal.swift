@@ -51,7 +51,6 @@ struct Modal<Content: View, Footer: View>: View {
             }
             .padding(.vertical, Size.medium)
             .contentShape(Rectangle())
-            .gesture(dismissGesture)
 
             VStack(alignment: .leading, spacing: 0) {
                 content
@@ -71,6 +70,7 @@ struct Modal<Content: View, Footer: View>: View {
         .appShadow()
         .offset(y: dragOffset)
         .padding(Size.pagePadding)
+        .gesture(dismissGesture)
         .transition(.move(edge: .bottom))
     }
 }
@@ -82,87 +82,69 @@ extension Modal where Footer == EmptyView {
     }
 }
 
-struct DomainChips: View {
-    @Binding var selected: Set<String>
-    
-    private let domains = [
-        (id: "fungi", title: "Fungi"),
-        (id: "plant", title: "Plants"),
-        (id: "animal", title: "Animals"),
-        (id: "fish", title: "Fish"),
-    ]
-    
-    var body: some View {
-        HStack(spacing: Size.small) {
-            ForEach(domains, id: \.id) {
-                domain in
-                
-                chip(domain.id, domain.title)
-            }
-        }
-    }
-    
-    // MARK: Content
-    
-    private func chip(_ id: String, _ title: String) -> some View {
-        let isSelected = selected.contains(id)
-        
-        return Button {
-            if isSelected {
-                selected.remove(id)
-            } else {
-                selected.insert(id)
-            }
-        } label: {
-            Text(title)
-                .font(.manropeMedium(Font.bodySmall))
-                .foregroundStyle(isSelected ? Color.surface : Color.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: Size.tapTarget)
-                .bordered(isSelected ? .accent : .background, Radius.tile)
-        }
-    }
-}
+struct DayCard: View {
+    let entry: DayEntry
+    var limit = 3
+    var isExpandable = true
 
-struct VisitCard: View {
-    @Environment(SpotStore.self) private var store
-    
-    let visit: Visit
-    
+    @State private var isExpanded = false
+
+    private var visibleFinds: [Find] {
+        isExpanded ? entry.finds : Array(entry.finds.prefix(limit))
+    }
+
     var body: some View {
-        let finds = store.finds(for: visit)
-        
-        HStack(alignment: .center, spacing: Size.small) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(finds.isEmpty
-                     ? "Checked, nothing"
-                     : finds.map { $0.speciesName }.joined(separator: ", ")
-                )
-                .lineLimit(1)
+        VStack(alignment: .leading, spacing: Size.small) {
+            Text(entry.day.formatted(date: .abbreviated, time: .omitted))
                 .font(.besleyMedium(Font.body))
                 .foregroundStyle(Color.textPrimary)
-                .lineHeight(.normal)
-                
-                Text(visit.date.formatted(date: .abbreviated, time: .omitted))
-                    .font(.manropeRegular(Font.bodySmall))
+                .lineHeight(.tight)
+
+            ForEach(visibleFinds, id: \.speciesId) { find in
+                HStack {
+                    Text(find.speciesName)
+                        .font(.manropeRegular(Font.bodySmall))
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(1)
+                    Spacer()
+                    Text("×\(find.amount)")
+                        .font(.manropeMedium(Font.bodySmall))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.textSecondary)
+                }
+            }
+
+            if entry.finds.count > limit {
+                if isExpandable {
+                    Button {
+                        withAnimation(Motion.panel) {
+                            isExpanded.toggle()
+                        }
+                    } label: {
+                        Text(isExpanded ? "Show less" : "Show \(entry.finds.count - limit) more")
+                            .font(.manropeBold(Font.bodySmall))
+                            .foregroundStyle(Color.accent)
+                            .frame(maxWidth: .infinity, minHeight: Size.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                } else {
+                    Text("+\(entry.finds.count - limit) more")
+                        .font(.manropeRegular(Font.label))
+                        .foregroundStyle(Color.textSecondary)
+                }
+            }
+
+            if !entry.checkedDomains.isEmpty {
+                let names = entry.checkedDomains.compactMap { id in
+                    domains.first { $0.id == id }?.title.lowercased()
+                }
+                Text("\(entry.finds.isEmpty ? "Checked" : "Also checked"): \(names.joined(separator: ", ")), nothing")
+                    .font(.manropeRegular(Font.label))
                     .foregroundStyle(Color.textSecondary)
             }
-            
-            Spacer()
-            
-            if !finds.isEmpty {
-                Text("\(finds.count)")
-                    .font(.manropeRegular(Font.bodySmall))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.textPrimary)
-                    .padding(.horizontal, Size.medium)
-                    .padding(.vertical, Size.extraSmall)
-                    .background {
-                        Capsule().fill(Color.border)
-                    }
-            }
         }
-        .padding(Size.small)
+        .padding(Size.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .bordered(.background, Radius.tile)
     }
 }
@@ -176,16 +158,19 @@ struct SpotModal: View {
     let onOpenSpot: () -> Void
 
     var body: some View {
-        let visits = store.visits(for: spot)
+        let days = store.days(for: spot)
         let best = store.reliabilities(for: spot).first { $0.reliability.hasEnoughData }
 
         Modal(onClose: onClose) {
             Text(spot.name)
                 .font(.besleyBold(Font.title))
                 .foregroundStyle(Color.textPrimary)
-            Text(visits.isEmpty ? "No visits yet" : "\(visits.count) \(visits.count > 1 ? "visits" : "visit")")
-                .font(.manropeRegular(Font.body))
-                .foregroundStyle(Color.textSecondary)
+            Text(days.isEmpty
+                 ? "No days logged yet"
+                 : "\(days.count) \(days.count == 1 ? "day" : "days") logged"
+            )
+            .font(.manropeRegular(Font.body))
+            .foregroundStyle(Color.textSecondary)
             
             if let best {
                 HStack(alignment: .center) {
@@ -207,12 +192,12 @@ struct SpotModal: View {
                 .padding(.top, Size.medium)
             }
             
-            if !visits.isEmpty {
+            if !days.isEmpty {
                 VStack(spacing: Size.small) {
-                    ForEach(visits.prefix(best == nil ? 2 : 1)) {
-                        visit in
+                    ForEach(days.prefix(best == nil ? 2 : 1)) {
+                        entry in
 
-                        VisitCard(visit: visit)
+                        DayCard(entry: entry, limit: 2, isExpandable: false)
                     }
                 }
                 .padding(.top, Size.medium)
@@ -315,32 +300,12 @@ struct SaveSpotModal: View {
                 .padding(.top, Size.small)
         } footer: {
             VStack(spacing: Size.small) {
-                Button {
+                CustomButton("Teach me this spot", color: Color.textPrimary) {
                     onTeach()
                     focused = false
-                } label: {
-                    Text("Teach me this spot")
-                        .font(.manropeBold(Font.body))
-                        .foregroundStyle(Color.surface)
-                        .frame(maxWidth: .infinity)
-                        .padding(Size.medium)
-                        .background {
-                            RoundedRectangle(cornerRadius: Radius.tile)
-                                .fill(Color.textPrimary)
-                        }
                 }
                 
-                Button(action: onSave) {
-                    Text("Drop Pin")
-                        .font(.manropeBold(Font.body))
-                        .foregroundStyle(Color.surface)
-                        .frame(maxWidth: .infinity)
-                        .padding(Size.medium)
-                        .background {
-                            RoundedRectangle(cornerRadius: Radius.tile)
-                                .fill(Color.accent)
-                        }
-                }
+                CustomButton("Drop Pin", action: onSave)
                 .disabled(isSaving)
                 .opacity(isSaving ? 0.4 : 1)
             }
@@ -364,21 +329,11 @@ struct CheckedNothingModal: View {
                 .font(.manropeRegular(Font.body))
                 .foregroundStyle(Color.textSecondary)
             
-            DomainChips(selected: $selected)
+            DomainPicker(selection: $selected, fill: Color.background)
                 .padding(.top, Size.medium)
         } footer: {
-            Button {
+            CustomButton("Save") {
                 onSave(selected)
-            } label: {
-                Text("Save")
-                    .font(.manropeBold(Font.body))
-                    .foregroundStyle(Color.surface)
-                    .frame(maxWidth: .infinity)
-                    .padding(Size.medium)
-                    .background {
-                        RoundedRectangle(cornerRadius: Radius.tile)
-                            .fill(Color.accent)
-                    }
             }
             .disabled(selected.isEmpty || isSaving)
             .opacity(selected.isEmpty || isSaving ? 0.4 : 1)

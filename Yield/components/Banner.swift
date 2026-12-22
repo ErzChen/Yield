@@ -8,8 +8,8 @@ enum BannerStyle {
     var symbol: String {
         switch self {
         case .success: return "checkmark.circle.fill"
-        case .failure: return "info.circle.fill"
-        case .info: return "questionmark.circle.fill"
+        case .failure: return "exclamationmark.triangle.fill"
+        case .info: return "info.circle.fill"
         }
     }
     

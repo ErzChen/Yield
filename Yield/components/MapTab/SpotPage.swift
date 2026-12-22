@@ -147,9 +147,11 @@ struct SpotPage: View {
     @Environment(SpotStore.self) private var store
     
     let spot: Spot
+    @State private var visibleRows = 5
+    @State private var visibleDays = 10
     
     var body: some View {
-        let visits = store.visits(for: spot)
+        let days = store.days(for: spot)
         let rows = store.reliabilities(for: spot)
         
         ScrollView {
@@ -158,9 +160,12 @@ struct SpotPage: View {
                     Text(spot.name)
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
-                    Text(visits.isEmpty ? "No visits yet" : "\(visits.count) \(visits.count > 1 ? "visits" : "visit")")
-                        .font(.manropeRegular(Font.body))
-                        .foregroundStyle(Color.textSecondary)
+                    Text(days.isEmpty
+                         ? "No days logged yet"
+                         : "\(days.count) \(days.count == 1 ? "day" : "days") logged"
+                    )
+                    .font(.manropeRegular(Font.body))
+                    .foregroundStyle(Color.textSecondary)
                 }
                 
                 if !rows.isEmpty {
@@ -205,24 +210,48 @@ struct SpotPage: View {
                         .foregroundStyle(Color.textSecondary)
                         .padding(.horizontal, Size.small)
 
-                        ForEach(rows) {
+                        ForEach(rows.prefix(visibleRows)) {
                             row in
 
                             SpeciesReliabilityRow(row: row)
                         }
+
+                        if rows.count > visibleRows {
+                            Button {
+                                visibleRows += 5
+                            } label: {
+                                Text("Show more")
+                                    .font(.manropeBold(Font.bodySmall))
+                                    .foregroundStyle(Color.accent)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: Size.tapTarget)
+                            }
+                        }
                     }
                 }
                 
-                if !visits.isEmpty {
+                if !days.isEmpty {
                     VStack(alignment: .leading, spacing: Size.small) {
                         Text("History")
                             .font(.besleyMedium(Font.heading))
                             .foregroundStyle(Color.textPrimary)
                         
-                        ForEach(visits) {
-                            visit in
-                            
-                            VisitCard(visit: visit)
+                        ForEach(days.prefix(visibleDays)) {
+                            entry in
+
+                            DayCard(entry: entry)
+                        }
+
+                        if days.count > visibleDays {
+                            Button {
+                                visibleDays += 10
+                            } label: {
+                                Text("Show more")
+                                    .font(.manropeBold(Font.bodySmall))
+                                    .foregroundStyle(Color.accent)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: Size.tapTarget)
+                            }
                         }
                     }
                 }

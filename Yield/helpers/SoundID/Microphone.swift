@@ -21,6 +21,7 @@ final class Microphone {
         let format = input.outputFormat(forBus: 0)
         let resampler = try Resampler(from: format)
         let recent = RecentAudio()
+        self.recent = recent
         
         let (windows, continuation) = AsyncStream.makeStream(of: [Float].self)
         self.continuation = continuation

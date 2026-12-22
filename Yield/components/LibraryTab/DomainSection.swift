@@ -61,7 +61,7 @@ struct DomainSection: View {
                                 .font(.system(size: Font.label, weight: .bold))
                         }
                     }
-                    .foregroundStyle(Color.background)
+                    .foregroundStyle(Color.onImage)
                     .padding(Size.medium)
                 }
                 .bordered(.clear, Radius.card)

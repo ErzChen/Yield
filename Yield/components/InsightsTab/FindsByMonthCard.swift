@@ -5,7 +5,7 @@ struct FindsByMonthCard: View {
     @Environment(SpotStore.self) private var store
     
     var body: some View {
-        let counts = findDaysByMonth(visits: store.visits, finds: store.finds)
+        let counts = findDaysByMonth(finds: store.finds)
         let domainById: [String: Domain] = Dictionary(
             uniqueKeysWithValues: domains.map { ($0.id, $0) }
         )
@@ -35,7 +35,9 @@ struct FindsByMonthCard: View {
                 )
                 .chartLegend(position: .bottom, alignment: .leading) {
                     HStack(spacing: Size.large) {
-                        ForEach(domains) { domain in
+                        ForEach(domains) {
+                            domain in
+                            
                             HStack(spacing: Size.extraSmall) {
                                 Circle()
                                     .fill(domain.color)
@@ -67,6 +69,11 @@ struct FindsByMonthCard: View {
                             .font(.manropeRegular(Font.caption))
                             .foregroundStyle(Color.textSecondary)
                     }
+                }
+                .chartYAxisLabel(position: .leading, alignment: .center) {
+                    Text("Days")
+                        .font(.manropeRegular(Font.caption))
+                        .foregroundStyle(Color.textSecondary)
                 }
                 .frame(height: Size.chart)
 

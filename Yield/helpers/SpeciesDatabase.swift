@@ -14,25 +14,25 @@ let domains: [Domain] = [
         id: "fungi",
         title: "Fungi",
         image: "domain-fungi",
-        color: Color.Palette.brown
+        color: Color.Palette.Light.brown
     ),
     Domain(
         id: "plant",
         title: "Plants",
         image: "domain-plants",
-        color: Color.Palette.green
+        color: Color.Palette.Light.green
     ),
     Domain(
         id: "animal",
         title: "Animals",
         image: "domain-animals",
-        color: Color.Palette.lightBrown
+        color: Color.Palette.Light.lightBrown
     ),
     Domain(
         id: "fish",
         title: "Fish",
         image: "domain-fish",
-        color: Color.Palette.darkBrown
+        color: Color.Palette.Light.darkBrown
     )
 ]
 
@@ -624,15 +624,12 @@ nonisolated struct NearbySpecies: Identifiable, Hashable {
 }
 
 extension SpeciesDatabase {
-    func fetchCommon(
-        _ coordinate: CLLocationCoordinate2D,
-        radius: Int = 1
-    ) async -> [NearbySpecies] {
+    func fetchCommon(at coordinate: CLLocationCoordinate2D) async -> [NearbySpecies] {
         guard let queue else {
             return []
         }
         
-        let cells = cellIds(coordinate, radius)
+        let cell = cellId(coordinate)
         
         do {
             return try await queue.read {
@@ -643,8 +640,8 @@ extension SpeciesDatabase {
                     FROM season_packed p
                     JOIN species s ON s.id = p.species_id
                     LEFT JOIN species_image i ON i.species_id = s.id AND i.position = 0
-                    WHERE p.cell_id IN (\(databaseQuestionMarks(count: cells.count)))
-                """, arguments: StatementArguments(cells))
+                    WHERE p.cell_id == ?
+                """, arguments: [cell])
                 
                 var totals: [Int: Int] = [:]
                 var summaries: [Int: SpeciesSummary] = [:]

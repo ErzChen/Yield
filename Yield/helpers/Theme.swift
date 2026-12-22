@@ -2,39 +2,104 @@ import SwiftUI
 
 extension Color {
     enum Palette {
-        static let tan: Color = Color(red: 234/255, green: 225/255, blue: 212/255)
-        static let beige: Color = Color(red: 247/255, green: 246/255, blue: 241/255)
-        static let lightBrown: Color = Color(red: 204/255, green: 165/255, blue: 121/255)
-        static let brown: Color = Color(red: 149/255, green: 91/255, blue: 48/255)
-        static let darkBrown: Color = Color(red: 72/255, green: 54/255, blue: 42/255)
-        static let black: Color = Color(red: 30/255, green: 21/255, blue: 14/255)
-        static let green: Color = Color(red: 48/255, green: 90/255, blue: 52/255)
-        static let darkGreen: Color = Color(red: 65/255, green: 81/255, blue: 54/255)
-        static let red: Color = Color(red: 168/255, green: 58/255, blue: 44/255)
+        enum Light {
+            static let tan: Color = Color(red: 234/255, green: 225/255, blue: 212/255)
+            static let beige: Color = Color(red: 247/255, green: 246/255, blue: 241/255)
+            static let lightBrown: Color = Color(red: 204/255, green: 165/255, blue: 121/255)
+            static let brown: Color = Color(red: 149/255, green: 91/255, blue: 48/255)
+            static let darkBrown: Color = Color(red: 72/255, green: 54/255, blue: 42/255)
+            static let black: Color = Color(red: 30/255, green: 21/255, blue: 14/255)
+            static let green: Color = Color(red: 48/255, green: 90/255, blue: 52/255)
+            static let darkGreen: Color = Color(red: 65/255, green: 81/255, blue: 54/255)
+            static let red: Color = Color(red: 168/255, green: 58/255, blue: 44/255)
+        }
+
+        enum Dark {
+            static let black: Color = Color(red: 27/255, green: 21/255, blue: 17/255)
+            static let darkBrown: Color = Color(red: 43/255, green: 35/255, blue: 28/255)
+            static let cream: Color = Color(red: 241/255, green: 235/255, blue: 224/255)
+            static let lightGreen: Color = Color(red: 138/255, green: 162/255, blue: 126/255)
+            static let green: Color = Color(red: 125/255, green: 168/255, blue: 124/255)
+            static let lightRed: Color = Color(red: 226/255, green: 124/255, blue: 108/255)
+            static let lightBrown: Color = Color(red: 212/255, green: 154/255, blue: 104/255)
+        }
     }
     
-    static let background: Color = Palette.tan
-    static let surface: Color = Palette.beige
-    static let textPrimary: Color = Palette.darkBrown
-    static let textSecondary: Color = Palette.darkBrown.opacity(0.78)
-    static let accent: Color = Palette.darkGreen
-    static let border: Color = Palette.lightBrown.opacity(0.35)
-    static let success: Color = Palette.green
-    static let failure: Color = Palette.red
-    static let warning: Color = Palette.brown
-    static let overlay: Color = Palette.black.opacity(0.5)
-    static let overlayStrong: Color = Palette.black.opacity(0.75)
-    static let shadowColor: Color = Palette.darkBrown.opacity(0.1)
-    static let chartBar: Color = Palette.brown.opacity(0.6)
-    static let handle: Color = Palette.brown.opacity(0.6)
-    static let gridLine: Color = textSecondary.opacity(0.2)
-    static let gridLineStrong: Color = textSecondary.opacity(0.5)
-    
+    static let background = Color(
+        light: Palette.Light.tan,
+        dark: Palette.Dark.black
+    )
+    static let surface = Color(
+        light: Palette.Light.beige,
+        dark: Palette.Dark.darkBrown
+    )
+    static let textPrimary = Color(
+        light: Palette.Light.darkBrown,
+        dark: Palette.Dark.cream
+    )
+    static let textSecondary: Color = textPrimary.opacity(0.78)
+    static let accent = Color(
+        light: Palette.Light.darkGreen,
+        dark: Palette.Dark.lightGreen
+    )
+    static let border: Color = Palette.Light.lightBrown.opacity(0.35)
+    static let success = Color(
+        light: Palette.Light.green,
+        dark: Palette.Dark.green
+    )
+    static let failure = Color(
+        light: Palette.Light.red,
+        dark: Palette.Dark.lightRed
+    )
+    static let warning = Color(
+        light: Palette.Light.brown,
+        dark: Palette.Dark.lightBrown
+    )
+    static let overlay: Color = Palette.Light.black.opacity(0.5)
+    static let overlayStrong: Color = Palette.Light.black.opacity(0.75)
+    static let onImage: Color = Palette.Light.beige
+    static let shadowColor = Color(
+        light: Palette.Light.darkBrown.opacity(0.1),
+        dark: Palette.Light.black.opacity(0.35)
+    )
+    static let chartBar = Color(
+        light: Palette.Light.brown.opacity(0.6),
+        dark: Palette.Light.lightBrown.opacity(0.6)
+    )
+    static let handle = Color(
+        light: Palette.Light.brown.opacity(0.6),
+        dark: Palette.Light.lightBrown.opacity(0.5)
+    )
+    static let gridLine: Color = textPrimary.opacity(0.15)
+    static let gridLineStrong: Color = textPrimary.opacity(0.38)
+
     // Tiers
-    static let abundant: Color = Palette.green
-    static let common: Color = Palette.green.opacity(0.5)
-    static let fairlyCommon: Color = Palette.lightBrown
-    static let uncommon: Color = Palette.brown
+    static let abundant = Color(
+        light: Palette.Light.green,
+        dark: Palette.Dark.green
+    )
+    static let common = Color(
+        light: Palette.Light.green.opacity(0.5),
+        dark: Palette.Dark.green.opacity(0.5)
+    )
+    static let fairlyCommon = Color(
+        light: Palette.Light.lightBrown,
+        dark: Palette.Dark.lightBrown
+    )
+    static let uncommon = Color(
+        light: Palette.Light.brown,
+        dark: Palette.Light.lightBrown.opacity(0.75)
+    )
+}
+
+extension Color {
+    init(light: Color, dark: Color) {
+        let lightColor = UIColor(light)
+        let darkColor = UIColor(dark)
+        self.init(uiColor: UIColor { @Sendable traits in
+            traits.userInterfaceStyle == .dark ? darkColor : lightColor
+        })
+    }
 }
 
 struct CardModifier: ViewModifier {
@@ -106,6 +171,14 @@ extension Font {
 }
 
 enum Size {
+    // Fixed
+    static let extraSmall: CGFloat = 4
+    static let small: CGFloat = 8
+    static let medium: CGFloat = 12
+    static let large: CGFloat = 16
+    static let extraLarge: CGFloat = 20
+    static let extraExtraLarge: CGFloat = 24
+    
     // General
     static let barWidth: CGFloat = 120
     static let infoCardMaxHeight: CGFloat = 420
@@ -127,19 +200,15 @@ enum Size {
     static let conditionsMinHeight: CGFloat = 80
     static let conditionsValueMinHeight: CGFloat = 32
     
+    // Insights Tab
+    static let labelWidth: CGFloat = 96
+    static let cellHeight: CGFloat = 24
+    
     // Library Tab
     static let domainHeight: CGFloat = 180
     static let detailImage: CGFloat = 260
     static let chart: CGFloat = 140
     static let lookalikeThumb: CGFloat = 72
-    
-    // Fixed
-    static let extraSmall: CGFloat = 4
-    static let small: CGFloat = 8
-    static let medium: CGFloat = 12
-    static let large: CGFloat = 16
-    static let extraLarge: CGFloat = 20
-    static let extraExtraLarge: CGFloat = 24
     
     // Entry Tab
     static let dropdownMaxHeight: CGFloat = 220

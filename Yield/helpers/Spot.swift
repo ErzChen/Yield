@@ -23,22 +23,6 @@ struct Spot: Identifiable, Codable, Hashable, FetchableRecord, MutablePersistabl
     }
 }
 
-struct Visit: Identifiable, Codable, FetchableRecord, MutablePersistableRecord {
-    var id: Int64?
-    var spotId: Int64
-    var date: Date
-    var domains: String
-    
-    enum CodingKeys: String, CodingKey {
-        case id, date, domains
-        case spotId = "spot_id"
-    }
-    
-    mutating func didInsert(_ inserted: InsertionSuccess) {
-        id = inserted.rowID
-    }
-}
-
 typealias NewFind = (
     speciesId: Int,
     speciesName: String,
@@ -46,17 +30,18 @@ typealias NewFind = (
     amount: Int
 )
 
-struct Find: Codable, FetchableRecord, MutablePersistableRecord {
+struct Find: Codable, FetchableRecord, MutablePersistableRecord, Identifiable {
     var id: Int64?
-    var visitId: Int64
+    var spotId: Int64
+    var day: Date
     var speciesId: Int
     var speciesName: String
     var speciesDomain: String
     var amount: Int
     
     enum CodingKeys: String, CodingKey {
-        case id, amount
-        case visitId = "visit_id"
+        case id, day, amount
+        case spotId = "spot_id"
         case speciesId = "species_id"
         case speciesName = "species_name"
         case speciesDomain = "species_domain"
@@ -67,19 +52,95 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
     }
 }
 
+struct Checked: Codable, FetchableRecord, MutablePersistableRecord {
+    var id: Int64?
+    var spotId: Int64
+    var day: Date
+    var domain: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, day, domain
+        case spotId = "spot_id"
+    }
+
+    mutating func didInsert(_ inserted: InsertionSuccess) { id = inserted.rowID }
+}
+
+struct DayEntry: Identifiable {
+    let day: Date
+    let finds: [Find]
+    let checkedDomains: [String]
+    var id: Date { day }
+}
+
+// MARK: Setup
 @Observable final class SpotStore {
     var spots: [Spot] = []
-    var visits: [Visit] = []
     var finds: [Find] = []
+    var checks: [Checked] = []
     var phenology: [Int64: [Int: [Int: Double]]] = [:]
     let shared = UserDatabase.shared
 
     func load() async {
         spots = (try? await shared.fetchSpots()) ?? []
-        visits = (try? await shared.fetchVisits()) ?? []
         finds = (try? await shared.fetchFinds()) ?? []
+        checks = (try? await shared.fetchChecks()) ?? []
+    }
+}
+
+// MARK: Today Tab
+extension SpotStore {
+    func nearby(_ coordinate: CLLocationCoordinate2D, limit: Int = 5) -> [Spot] {
+        return nearestSpots(spots, to: coordinate)
+    }
+}
+
+// MARK: Map Tab
+extension SpotStore {
+    static let minimumDistance: CLLocationDistance = 50
+
+    func spot(near coordinate: CLLocationCoordinate2D) -> Spot? {
+        guard let closest = nearestSpots(spots, to: coordinate, limit: 1).first else {
+            return nil
+        }
+        let here = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        let there = CLLocation(latitude: closest.latitude, longitude: closest.longitude)
+        return here.distance(from: there) < Self.minimumDistance ? closest : nil
     }
 
+    func logFind(_ species: SpeciesSummary, amount: Int, to spot: Spot) async -> Bool {
+        await addFinds(
+            to: spot,
+            domains: species.domain,
+            finds: [NewFind(
+                speciesId: species.id,
+                speciesName: species.common_name,
+                speciesDomain: species.domain,
+                amount: amount
+            )]
+        )
+    }
+    
+    func days(for spot: Spot) -> [DayEntry] {
+        guard let id = spot.id else {
+            return []
+        }
+        let spotFinds = finds.filter { $0.spotId == id }
+        let spotChecks = checks.filter { $0.spotId == id }
+        let allDays = Set(spotFinds.map(\.day)).union(spotChecks.map(\.day))
+
+        return allDays.sorted(by: >).map {
+            day in
+            
+            let dayFinds = spotFinds.filter { $0.day == day }
+                .sorted { $0.speciesName < $1.speciesName }
+            let covered = Set(dayFinds.map(\.speciesDomain))
+            let nothing = spotChecks.filter { $0.day == day && !covered.contains($0.domain) }
+                .map(\.domain).sorted()
+            return DayEntry(day: day, finds: dayFinds, checkedDomains: nothing)
+        }
+    }
+    
     @discardableResult func add(
         _ name: String,
         at coordinate: CLLocationCoordinate2D
@@ -94,21 +155,7 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
         }
     }
     
-    func visits(for spot: Spot) -> [Visit] {
-        guard let id = spot.id else {
-            return []
-        }
-        return visits.filter { $0.spotId == id }
-    }
-    
-    func finds(for visit: Visit) -> [Find] {
-        guard let id = visit.id else {
-            return []
-        }
-        return finds.filter { $0.visitId == id }
-    }
-    
-    @discardableResult func addVisit(
+    @discardableResult func addFinds(
         to spot: Spot,
         domains: String,
         date: Date = .now,
@@ -118,32 +165,31 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
             return false
         }
         do {
-            let new = try await shared.addVisit(
-                spotId: spotId,
-                domains: domains,
-                date: date,
-                finds: newFinds
-            )
-            finds = try await shared.fetchFinds()
-            if let index = visits.firstIndex(where: { $0.date < new.date }) {
-                visits.insert(new, at: index)
+            if newFinds.isEmpty {
+                try await shared.addChecks(
+                    spotId: spotId, date: date,
+                    domains: domains.split(separator: ",").map(String.init)
+                )
+                checks = try await shared.fetchChecks()
             } else {
-                visits.append(new)
+                try await shared.addFinds(spotId: spotId, date: date, finds: newFinds)
+                finds = try await shared.fetchFinds()
             }
             return true
         } catch {
-            print("Error creating visit:", error)
+            print("Error saving:", error)
             return false
         }
     }
-    
+}
+
+// MARK: Spot Page
+extension SpotStore {
     func reliabilities(for spot: Spot) -> [SpeciesReliability] {
-        guard let id = spot.id else {
-            return []
-        }
+        guard let id = spot.id else { return [] }
         return speciesReliabilities(
-            visits: visits(for: spot),
-            finds: finds,
+            finds: finds.filter { $0.spotId == id },
+            checks: checks.filter { $0.spotId == id },
             phenology: phenology[id] ?? [:]
         )
     }
@@ -166,26 +212,5 @@ struct Find: Codable, FetchableRecord, MutablePersistableRecord {
         }
         
         phenology[spotId] = loaded
-    }
-    
-    func nearby(_ coordinate: CLLocationCoordinate2D, limit: Int = 5) -> [Spot] {
-        return nearestSpots(spots, to: coordinate)
-    }
-    
-    func spot(near coordinate: CLLocationCoordinate2D) -> Spot? {
-        let here = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        return spots.sorted {
-            here.distance(
-                from: CLLocation(
-                    latitude: $0.latitude,
-                    longitude: $0.longitude
-                )
-            ) < here.distance(
-                from: CLLocation(
-                    latitude: $1.latitude,
-                    longitude: $1.longitude
-                )
-            )
-        }[0]
     }
 }

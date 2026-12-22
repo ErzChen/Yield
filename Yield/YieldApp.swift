@@ -80,16 +80,13 @@ struct RootView: View {
         .animation(Motion.panel, value: banners.current?.id)
         .background(Color.background)
         .task {
-            #if DEBUG
-            checkReliability()
-            #endif
             location.start()
             await store.load()  
             #if DEBUG
             if Debug.loadSampleData, let coordinate = location.coordinate {
                 await addSampleData(to: store, at: coordinate)
             }
-            let counts = findDaysByMonth(visits: store.visits, finds: store.finds)
+            let counts = findDaysByMonth(finds: store.finds)
             for row in counts.sorted(by: { ($0.month, $0.domain) < ($1.month, $1.domain) }) {
                 print(row.month, row.domain, row.days)
             }

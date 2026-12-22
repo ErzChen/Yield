@@ -45,7 +45,9 @@ struct PhotoView: View {
                 await loadPicked()
             }
         }
-        .navigationDestination(item: $result) { result in
+        .navigationDestination(item: $result) {
+            result in
+            
             IdentifyResultsPage(result: result, photos: photos)
         }
     }
@@ -89,7 +91,7 @@ struct PhotoView: View {
                 if camera.isAuthorized == true && camera.zoom > 1 {
                     Text(String(format: "%.1fx", camera.zoom))
                         .font(.manropeBold(Font.caption))
-                        .foregroundStyle(Color.surface)
+                        .foregroundStyle(Color.onImage)
                         .padding(.horizontal, Size.medium)
                         .padding(.vertical, Size.extraSmall)
                         .background(Capsule().fill(Color.overlay))
@@ -112,7 +114,7 @@ struct PhotoView: View {
         } label: {
             Image(systemName: camera.isFlashOn ? "bolt.fill" : "bolt.slash.fill")
                 .font(.system(size: Size.iconInline, weight: .semibold))
-                .foregroundStyle(Color.surface)
+                .foregroundStyle(Color.onImage)
                 .frame(width: Size.tapTarget, height: Size.tapTarget)
                 .background(Circle().fill(Color.overlay))
         }
@@ -200,7 +202,9 @@ struct PhotoView: View {
     private var thumbnailStrip: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Size.small) {
-                ForEach(photos.indices, id: \.self) { index in
+                ForEach(photos.indices, id: \.self) {
+                    index in
+                    
                     thumbnail(index)
                 }
             }
@@ -231,7 +235,7 @@ struct PhotoView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: Font.caption, weight: .bold))
-                    .foregroundStyle(Color.surface)
+                    .foregroundStyle(Color.onImage)
                     .frame(width: Size.extraExtraLarge, height: Size.extraExtraLarge)
                     .background(Circle().fill(Color.overlayStrong))
             }

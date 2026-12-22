@@ -128,12 +128,14 @@ func addSampleData(to store: SpotStore, at coordinate: CLLocationCoordinate2D) a
                 )
             }
             
-            let _ = try await UserDatabase.shared.addVisit(
-                spotId: spotId,
-                domains: sampleVisit.domains,
-                date: date,
-                finds: newFinds
-            )
+            if newFinds.isEmpty {
+                try await UserDatabase.shared.addChecks(
+                    spotId: spotId, date: date,
+                    domains: sampleVisit.domains.split(separator: ",").map(String.init)
+                )
+            } else {
+                try await UserDatabase.shared.addFinds(spotId: spotId, date: date, finds: newFinds)
+            }
         }
 
     } catch {

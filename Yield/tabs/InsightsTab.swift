@@ -6,45 +6,55 @@ struct InsightsTab: View {
     var body: some View {
         let rankedSpots = store.spots.sorted {
             first, second in
-            
+
             let a = bestScore(first)
             let b = bestScore(second)
             return a != b ? a > b : first.name < second.name
         }
-        
-        ScrollView {
-            VStack(alignment: .leading, spacing: Size.large) {
-                Text("Insights")
-                    .font(.besleyBold(Font.title))
-                    .foregroundStyle(Color.textPrimary)
-                
-                if rankedSpots.isEmpty {
-                    Text("Pin a spot and log a few visits to see insights here")
-                        .font(.manropeRegular(Font.body))
-                        .foregroundStyle(Color.textSecondary)
-                } else {
-                    VStack(alignment: .leading, spacing: Size.small) {
-                        Text("Best spots")
-                            .font(.besleyMedium(Font.heading))
-                            .foregroundStyle(Color.textPrimary)
-                        ForEach(rankedSpots) {
-                            spot in
-                            
-                            SpotsRow(spot: spot)
+
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Size.large) {
+                    Text("Insights")
+                        .font(.besleyBold(Font.title))
+                        .foregroundStyle(Color.textPrimary)
+
+                    if rankedSpots.isEmpty {
+                        Text("Pin a spot and log a few visits to see insights here")
+                            .font(.manropeRegular(Font.body))
+                            .foregroundStyle(Color.textSecondary)
+                    } else {
+                        VStack(alignment: .leading, spacing: Size.small) {
+                            Text("Best spots")
+                                .font(.besleyMedium(Font.heading))
+                                .foregroundStyle(Color.textPrimary)
+                            ForEach(rankedSpots) {
+                                spot in
+
+                                NavigationLink {
+                                    SpotPage(spot: spot)
+                                } label: {
+                                    SpotsRow(spot: spot)
+                                }
+                            }
                         }
+                        .cardStyle()
+
+                        SeasonHeatmapCard()
+                        AlmanacCard()
+                        FindsByMonthCard()
                     }
-                    .cardStyle()
-                    
-                    FindsByMonthCard()
                 }
+                .padding(Size.pagePadding)
             }
-            .padding(Size.pagePadding)
-        }
-        .scrollIndicators(.hidden)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: store.spots.map(\.id)) {
-            for spot in store.spots {
-                await store.loadPhenology(for: spot)
+            .scrollIndicators(.hidden)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.background)
+            .toolbar(.hidden, for: .navigationBar)
+            .task(id: store.spots.map(\.id)) {
+                for spot in store.spots {
+                    await store.loadPhenology(for: spot)
+                }
             }
         }
     }

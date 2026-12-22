@@ -40,42 +40,6 @@ struct NearbySpeciesRow: View {
     }
 }
 
-struct DomainFilter: View {
-    @Binding var selected: Domain?
-
-    var body: some View {
-        HStack(spacing: Size.small) {
-            chip("All", isSelected: selected == nil) {
-                selected = nil
-            }
-            ForEach(domains) {
-                domain in
-
-                chip(domain.title, isSelected: selected == domain) {
-                    selected = domain
-                }
-            }
-        }
-    }
-
-    private func chip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            withAnimation(Motion.fade) {
-                action()
-            }
-        } label: {
-            Text(title)
-                .font(.manropeMedium(Font.bodySmall))
-                .foregroundStyle(isSelected ? Color.surface : Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .frame(height: Size.tapTarget)
-                .bordered(isSelected ? .accent : .surface, Radius.tile)
-        }
-    }
-}
-
 struct TeachSpotPage: View {
     let name: String
     let coordinate: CLLocationCoordinate2D
@@ -106,7 +70,7 @@ struct TeachSpotPage: View {
                         .font(.manropeRegular(Font.body))
                         .foregroundStyle(Color.textSecondary)
                 } else {
-                    DomainFilter(selected: $selectedDomain)
+                    DomainPicker(selection: $selectedDomain)
                     
                     VStack(alignment: .leading, spacing: Size.extraExtraLarge) {
                         ForEach(visibleDomains) {
@@ -154,7 +118,7 @@ struct TeachSpotPage: View {
             DismissButton()
         }
         .task(id: "\(coordinate.latitude),\(coordinate.longitude)") {
-            nearby = await SpeciesDatabase.shared.fetchCommon(coordinate)
+            nearby = await SpeciesDatabase.shared.fetchCommon(at: coordinate)
             loaded = true
         }
     }
