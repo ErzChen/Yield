@@ -28,6 +28,7 @@ struct MapTab: View {
     @State private var teachingDraft: SpotDraft?
     @State private var spotToConfirm: Spot?
     @State private var isSaving = false
+    @State private var showsSpots = false
     
     var find: DraftFind? = nil
     var onSaved: () -> Void = {}
@@ -88,7 +89,7 @@ struct MapTab: View {
             
             Map(position: $position) {
                 UserAnnotation()
-                ForEach(store.spots) {
+                ForEach(showsSpots ? store.spots : []) {
                     spot in
                     
                     Annotation(spot.name, coordinate: spot.coordinate) {
@@ -263,6 +264,15 @@ struct MapTab: View {
         .onAppear {
             if find != nil {
                 position = .automatic
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(300))
+            showsSpots = true
+        }
+        .onChange(of: store.spots) {
+            if let selected = selectedSpot {
+                selectedSpot = store.spots.first { $0.id == selected.id }
             }
         }
     }
