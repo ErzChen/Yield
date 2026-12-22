@@ -362,10 +362,20 @@ private func seasonDay(_ date: Date) -> Int {
     return dayOfYear(fixed ?? date)
 }
 
-func outlook(finds: [Find], checks: [Checked], today: Date = .now, horizon: Int = 60) -> [Outlook] {
+func outlook(
+    finds: [Find],
+    checks: [Checked],
+    today: Date = .now,
+    horizon: Int = 60
+) -> [Outlook] {
     let now = seasonDay(today)
-    let groups = Dictionary(grouping: finds) { SpotSpecies(speciesId: $0.speciesId, spotId: $0.spotId) }
 
+    let cutoff = Calendar.current.date(byAdding: .day, value: -90, to: today) ?? today
+    let past = finds.filter { $0.day < cutoff }
+    let groups = Dictionary(grouping: past) {
+        SpotSpecies(speciesId: $0.speciesId, spotId: $0.spotId)
+    }
+    
     let items: [Outlook] = groups.compactMap { key, group -> Outlook? in
         guard let first = group.first else {
             return nil
@@ -384,12 +394,20 @@ func outlook(finds: [Find], checks: [Checked], today: Date = .now, horizon: Int 
             return nil
         }
 
-        let lookedDays = finds.filter { $0.spotId == key.spotId && $0.speciesDomain == first.speciesDomain }.map(\.day)
-            + checks.filter { $0.spotId == key.spotId && $0.domain == first.speciesDomain }.map(\.day)
+        let lookedDays = past.filter {
+            $0.spotId == key.spotId
+            && $0.speciesDomain == first.speciesDomain
+        }.map(\.day) + checks.filter {
+            $0.spotId == key.spotId
+            && $0.domain == first.speciesDomain
+            && $0.day < cutoff
+        }.map(\.day)
+        
         let inWindow = lookedDays.filter {
             let day = seasonDay($0)
             return day >= start - 14 && day <= end + 14
         }
+        
         let lookedYears = Set(inWindow.map(yearOf)).union(byYear.keys)
 
         return Outlook(
@@ -407,7 +425,11 @@ func outlook(finds: [Find], checks: [Checked], today: Date = .now, horizon: Int 
     }
 }
 
-private func speciesYears(_ finds: [Find], previous: [Find], year: Int) -> [SpeciesYear] {
+private func speciesYears(
+    _ finds: [Find],
+    previous: [Find],
+    year: Int
+) -> [SpeciesYear] {
     Dictionary(grouping: finds, by: \.speciesId).compactMap { speciesId, group -> SpeciesYear? in
         let days = group.map(\.day).sorted()
         guard let name = group.first?.speciesName, let first = days.first, let last = days.last else {
@@ -434,16 +456,22 @@ private func speciesYears(_ finds: [Find], previous: [Find], year: Int) -> [Spec
     }
 }
 
-func yearReview(year: Int, finds: [Find], checks: [Checked]) -> YearReview {
+func yearReview(
+    year: Int,
+    finds: [Find],
+    checks: [Checked]
+) -> YearReview {
     let yearFinds = finds.filter { yearOf($0.day) == year }
     let yearChecks = checks.filter { yearOf($0.day) == year }
     let previous = finds.filter { yearOf($0.day) == year - 1 }
     let findDays = Set(yearFinds.map(\.day))
     let found = Set(yearFinds.map(\.speciesId))
 
-    let months = Dictionary(grouping: yearFinds) { Calendar.current.component(.month, from: $0.day) }
-        .map { MonthLog(month: $0.key, names: Set($0.value.map(\.speciesName)).sorted()) }
-        .sorted { $0.month < $1.month }
+    let months = Dictionary(grouping: yearFinds) {
+        Calendar.current.component(.month, from: $0.day)
+    }
+    .map { MonthLog(month: $0.key, names: Set($0.value.map(\.speciesName)).sorted()) }
+    .sorted { $0.month < $1.month }
 
     return YearReview(
         daysOut: findDays.union(yearChecks.map(\.day)).count,
@@ -451,6 +479,10 @@ func yearReview(year: Int, finds: [Find], checks: [Checked]) -> YearReview {
         spotCount: Set(yearFinds.map(\.spotId)).union(yearChecks.map(\.spotId)).count,
         species: speciesYears(yearFinds, previous: previous, year: year),
         months: months,
-        missed: speciesYears(previous.filter { !found.contains($0.speciesId) }, previous: [], year: year - 1)
+        missed: speciesYears(
+            previous.filter { !found.contains($0.speciesId) },
+            previous: [],
+            year: year - 1
+        )
     )
 }
