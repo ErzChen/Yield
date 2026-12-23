@@ -152,6 +152,7 @@ struct SpotPage: View {
     @State private var deleteRequested = false
     @State private var visibleRows = 5
     @State private var visibleDays = 10
+    @State private var dayToDelete: DayEntry?
     
     private var current: Spot {
         store.spots.first { $0.id == spot.id } ?? spot
@@ -248,7 +249,10 @@ struct SpotPage: View {
                         ForEach(days.prefix(visibleDays)) {
                             entry in
 
-                            DayCard(entry: entry)
+                            DayCard(
+                                entry: entry,
+                                onDeleteDay: { dayToDelete = entry }
+                            )
                         }
 
                         if days.count > visibleDays {
@@ -267,9 +271,40 @@ struct SpotPage: View {
             }
             .padding(.horizontal, Size.pagePadding)
             .padding(.bottom, Size.pagePadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(Motion.panel, value: store.finds.count + store.checks.count)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.background)
+        .overlay {
+            if let entry = dayToDelete {
+                PopupModal(onCancel: { dayToDelete = nil }) {
+                    close in
+
+                    Text("Delete \(entry.day.formatted(date: .abbreviated, time: .omitted))?")
+                        .font(.besleyMedium(Font.subtitle))
+                        .foregroundStyle(Color.textPrimary)
+                    Text("Everything logged here that day is deleted. This can't be undone")
+                        .font(.manropeRegular(Font.body))
+                        .foregroundStyle(Color.textSecondary)
+                    HStack(spacing: Size.small) {
+                        CustomButton("Cancel", color: Color.textPrimary) {
+                            close { dayToDelete = nil }
+                        }
+                        CustomButton("Delete", color: Color.failure) {
+                            close {
+                                dayToDelete = nil
+                                Task {
+                                    if await !store.deleteDay(entry.day, at: current) {
+                                        banners.show("Delete failed", style: .failure)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         .navigationBarBackButtonHidden(true)
         .toolbar {
             DismissButton()

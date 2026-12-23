@@ -283,6 +283,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Yield/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Yield uses the camera to identify what you find.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Yield uses your location even when the app is in the background to record your route during a trip. Your spots and routes are saved on your device.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Yield uses your location to show nearby spots and what's in season while you use the app. Your spots and routes are saved on your device.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Yield listens to identify animal sounds.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -319,6 +321,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Yield/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Yield uses the camera to identify what you find.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Yield uses your location even when the app is in the background to record your route during a trip. Your spots and routes are saved on your device.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Yield uses your location to show nearby spots and what's in season while you use the app. Your spots and routes are saved on your device.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Yield listens to identify animal sounds.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

@@ -650,11 +650,8 @@ extension SpeciesDatabase {
                     let id: Int = row["id"]
                     let data: Data = row["d"]
                     let points = SeasonBlob.decode(data)
-                    totals[id, default: 0] += points.reduce(0) {
-                        acc, cur in
-                        
-                        return acc + cur.nObs
-                    }
+                    totals[id, default: 0] += points.reduce(0) { $0 + $1.nObs }
+
                     
                     if summaries[id] == nil {
                         summaries[id] = SpeciesSummary(

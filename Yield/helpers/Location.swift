@@ -7,12 +7,15 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     var status: CLAuthorizationStatus = .notDetermined
     
     @ObservationIgnored private let manager = CLLocationManager()
+    @ObservationIgnored var onLocation: ((CLLocation) -> Void)?
     
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.distanceFilter = 10
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.activityType = .fitness
+        manager.distanceFilter = 3
+        manager.pausesLocationUpdatesAutomatically = false
         status = manager.authorizationStatus
         #if DEBUG
         if let mock = Debug.mockCoordinate {
@@ -39,6 +42,12 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
         }
     }
     
+    func setRecording(_ on: Bool) {
+        manager.allowsBackgroundLocationUpdates = on
+        manager.showsBackgroundLocationIndicator = on
+        manager.pausesLocationUpdatesAutomatically = !on
+    }
+    
     // Delegate methods
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         guard !isMocked else { return }
@@ -52,6 +61,11 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
         guard !isMocked else { return }
         if let latest = locations.last {
             coordinate = latest.coordinate
+            for location in locations where
+                location.horizontalAccuracy >= 0
+                && location.horizontalAccuracy <= 30 {
+                onLocation?(location)
+            }
         }
     }
 

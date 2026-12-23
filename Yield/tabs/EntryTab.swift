@@ -124,6 +124,7 @@ struct EntryTab: View {
                     }
                 }
                 .padding(Size.pagePadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

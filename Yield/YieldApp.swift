@@ -29,12 +29,20 @@ struct YieldApp: App {
 }
 
 struct RootView: View {
+    @AppStorage("fieldMode") private var fieldMode = false
+    @AppStorage("fieldModeOnTrips") private var fieldModeOnTrips = true
+    @AppStorage("appearance") private var appearance: Appearance = .auto
+    
     @Environment(LocationManager.self) private var location
     @Environment(SpotStore.self) private var store
     @Environment(BannerCenter.self) private var banners
     
     @State private var currentTab = "Entry"
     @State private var isKeyboardVisible = false
+    
+    var isFieldMode: Bool {
+        return store.activeTrip != nil && fieldModeOnTrips || fieldMode
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,6 +55,7 @@ struct RootView: View {
                 case "Entry": EntryTab()
                 case "Map": MapTab()
                 case "Identify": IdentifyTab()
+                case "Trip": TripTab()
                 default: TodayTab()
                 }
             }
@@ -58,6 +67,7 @@ struct RootView: View {
 
                     currentTab = title
                 })
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
         }
         .overlay(alignment: .top) {
@@ -77,20 +87,31 @@ struct RootView: View {
 
             isKeyboardVisible = false
         }
-        .animation(Motion.panel, value: banners.current?.id)
-        .background(Color.background)
-        .task {
-            location.start()
-            await store.load()  
+        .onChange(of: store.activeTrip?.id) {
+            location.setRecording(store.activeTrip != nil)
+        }
+        .onChange(of: location.coordinate?.latitude) {
             #if DEBUG
             if Debug.loadSampleData, let coordinate = location.coordinate {
-                await addSampleData(to: store, at: coordinate)
-            }
-            let counts = findDaysByMonth(finds: store.finds)
-            for row in counts.sorted(by: { ($0.month, $0.domain) < ($1.month, $1.domain) }) {
-                print(row.month, row.domain, row.days)
+                Task { await addSampleData(to: store, at: coordinate) }
             }
             #endif
+        }
+        .animation(Motion.panel, value: banners.current?.id)
+        .background(Color.background)
+        .environment(\.isFieldMode, isFieldMode)
+        .dynamicTypeSize(isFieldMode ? DynamicTypeSize.xxLarge... : DynamicTypeSize.xSmall...)
+        .preferredColorScheme(appearance.colorScheme)
+        .task {
+            location.onLocation = {
+                newLocation in
+                
+                Task {
+                    await store.addPoint(newLocation)
+                }
+            }
+            location.start()
+            await store.load()
         }
     }
 }

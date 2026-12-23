@@ -6,17 +6,36 @@ struct DayCard: View {
     var isExpandable = true
 
     @State private var isExpanded = false
-
+    
+    var onDeleteDay: (() -> Void)? = nil
+    
     private var visibleFinds: [Find] {
         isExpanded ? entry.finds : Array(entry.finds.prefix(limit))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Size.small) {
-            Text(entry.day.formatted(date: .abbreviated, time: .omitted))
-                .font(.besleyMedium(Font.body))
-                .foregroundStyle(Color.textPrimary)
-                .lineHeight(.tight)
+            HStack {
+                Text(entry.day.formatted(date: .abbreviated, time: .omitted))
+                    .font(.besleyMedium(Font.body))
+                    .foregroundStyle(Color.textPrimary)
+                    .lineHeight(.tight)
+                Spacer()
+                if let onDeleteDay {
+                    Image(systemName: "trash")
+                        .font(.system(size: Size.iconInline))
+                        .foregroundStyle(Color.failure)
+                        .overlay {
+                            Button(action: onDeleteDay) {
+                                Color.clear
+                                    .frame(width: Size.tapTarget, height: Size.tapTarget)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                }
+            }
+            .padding(0)
 
             ForEach(visibleFinds, id: \.speciesId) { find in
                 HStack {

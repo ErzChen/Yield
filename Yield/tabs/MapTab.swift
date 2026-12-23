@@ -19,7 +19,6 @@ struct MapTab: View {
     
     @State private var newName = ""
     @State private var pendingCoordinate: CLLocationCoordinate2D?
-    @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selectedSpot: Spot?
     @State private var addingTo: Spot?
     @State private var logging: Spot?
@@ -29,6 +28,7 @@ struct MapTab: View {
     @State private var spotToConfirm: Spot?
     @State private var spotOpenings = 0
     @State private var pinOpenings = 0
+    @State private var isFollowing = true
     @State private var isSaving = false
     @State private var showsSpots = false
     
@@ -86,56 +86,30 @@ struct MapTab: View {
     // MARK: Content
     
     private var mapView: some View {
-        MapReader {
-            proxy in
-            
-            Map(position: $position) {
-                UserAnnotation()
-                ForEach(showsSpots ? store.spots : []) {
-                    spot in
-                    
-                    Annotation(spot.name, coordinate: spot.coordinate) {
-                        Button {
-                            pendingCoordinate = nil
-                            if find != nil {
-                                spotToConfirm = spot
-                            } else {
-                                withAnimation(Motion.panel) {
-                                    selectedSpot = spot
-                                }
-                            }
-                        } label: {
-                            Pin
-                                .frame(width: Size.tapTarget, height: Size.tapTarget)
-                                .contentShape(Rectangle())
-                        }
-                    }
-                    if find != nil {
-                        MapCircle(center: spot.coordinate, radius: SpotStore.minimumDistance)
-                            .foregroundStyle(Color.failure.opacity(0.3))
-                    }
-                }
-                if let pending = pendingCoordinate {
-                    Annotation("New spot", coordinate: pending) {
-                        Pin
-                    }
-                }
+        CustomMap(
+            start: location.coordinate,
+            isFollowing: $isFollowing,
+            spots: showsSpots ? store.spots : [],
+            pending: pendingCoordinate,
+            showsCircles: find != nil,
+            onSelect: selectSpot,
+            onTap: placePin
+        )
+        .ignoresSafeArea(edges: .top)
+        .overlay(alignment: .bottomTrailing) {
+            Button {
+                isFollowing = true
+            } label: {
+                Image(systemName: isFollowing ? "location.fill" : "location")
+                    .font(.system(size: Size.iconNav))
+                    .foregroundStyle(Color.accent)
+                    .frame(width: Size.tapTarget, height: Size.tapTarget)
+                    .background(Color.surface, in: Circle())
+                    .appShadow()
             }
-            .onTapGesture {
-                point in
-                
-                if let coordinate = proxy.convert(point, from: .local) {
-                    placePin(at: coordinate)
-                }
-            }
+            .padding(.trailing, Size.extraLarge)
+            .padding(.bottom, 88)
         }
-        .mapControls {
-            MapUserLocationButton()
-                .backgroundStyle(Color.surface)
-            MapCompass()
-                .backgroundStyle(Color.surface)
-        }
-        .mapStyle(.imagery(elevation: .realistic))
         .overlay(alignment: .bottom) {
             if let spot = selectedSpot {
                 SpotModal(
@@ -264,11 +238,6 @@ struct MapTab: View {
                 )
             }
         }
-        .onAppear {
-            if find != nil {
-                position = .automatic
-            }
-        }
         .task {
             try? await Task.sleep(for: .milliseconds(300))
             showsSpots = true
@@ -300,6 +269,17 @@ struct MapTab: View {
     }
     
     // MARK: Helpers
+    
+    private func selectSpot(_ spot: Spot) {
+        pendingCoordinate = nil
+        if find != nil {
+            spotToConfirm = spot
+        } else {
+            withAnimation(Motion.panel) {
+                selectedSpot = spot
+            }
+        }
+    }
     
     private func startPending() {
         guard let coordinate = location.coordinate else {

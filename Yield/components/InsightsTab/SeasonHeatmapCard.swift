@@ -13,9 +13,6 @@ struct SeasonHeatmapCard: View {
     @State private var showsAll = false
 
     private let rowLimit = 6
-    private let labelWidth: CGFloat = 96
-    private let cellHeight: CGFloat = 24
-
     private var spotOptions: [DropdownOption<Int64?>] {
         [DropdownOption<Int64?>(value: nil, title: "All spots")]
             + store.spots.map { DropdownOption<Int64?>(value: $0.id, title: $0.name) }
@@ -82,7 +79,7 @@ struct SeasonHeatmapCard: View {
 
     private var monthHeader: some View {
         HStack(spacing: 2) {
-            Color.clear.frame(width: labelWidth, height: 1)
+            Color.clear.frame(width: Size.labelWidth, height: 1)
             ForEach(1...12, id: \.self) { month in
                 Text(String(monthLetter(month).prefix(1)))
                     .font(.manropeMedium(Font.caption))
@@ -97,8 +94,8 @@ struct SeasonHeatmapCard: View {
             Text(row.name)
                 .font(.manropeRegular(Font.caption))
                 .foregroundStyle(Color.textPrimary)
-                .lineLimit(2)
-                .frame(width: labelWidth, alignment: .leading)
+                .lineLimit(1)
+                .frame(width: Size.labelWidth, alignment: .leading)
 
             ForEach(1...12, id: \.self) { month in
                 let pick = HeatPick(speciesId: row.speciesId, month: month)
@@ -113,11 +110,9 @@ struct SeasonHeatmapCard: View {
                                     .strokeBorder(Color.textPrimary, lineWidth: 2)
                             }
                         }
+                        .aspectRatio(1, contentMode: .fit)
                         .frame(maxWidth: .infinity)
-                        .frame(height: cellHeight)
                 }
-                .accessibilityLabel("\(row.name), \(monthLetter(month))")
-                .accessibilityValue("Found on \(row.cells[month - 1].found) of \(row.cells[month - 1].looked) days")
             }
         }
     }

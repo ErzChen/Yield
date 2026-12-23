@@ -78,6 +78,9 @@ struct DayEntry: Identifiable {
     var spots: [Spot] = []
     var finds: [Find] = []
     var checks: [Checked] = []
+    var activeTrip: Trip?
+    var tripPoints: [TripPoint] = []
+    var tripLogs: [TripLog] = []
     var phenology: [Int64: [Int: [Int: Double]]] = [:]
     let shared = UserDatabase.shared
 
@@ -85,6 +88,11 @@ struct DayEntry: Identifiable {
         spots = (try? await shared.fetchSpots()) ?? []
         finds = (try? await shared.fetchFinds()) ?? []
         checks = (try? await shared.fetchChecks()) ?? []
+        activeTrip = try? await shared.fetchActiveTrip()
+        if let id = activeTrip?.id {
+            tripPoints = (try? await shared.fetchTripPoints(tripId: id)) ?? []
+            tripLogs = (try? await shared.fetchTripLogs(tripId: id)) ?? []
+        }
     }
 }
 
@@ -175,6 +183,7 @@ extension SpotStore {
                 try await shared.addFinds(spotId: spotId, date: date, finds: newFinds)
                 finds = try await shared.fetchFinds()
             }
+            await recordOnTrip(spotId: spotId, date: date, finds: newFinds)
             return true
         } catch {
             print("Error saving:", error)
@@ -194,23 +203,6 @@ extension SpotStore {
             return true
         } catch {
             print("Error renaming spot:", error)
-            return false
-        }
-    }
-
-    func delete(_ spot: Spot) async -> Bool {
-        guard let id = spot.id else {
-            return false
-        }
-        do {
-            try await shared.deleteSpot(id)
-            spots.removeAll { $0.id == id }
-            finds.removeAll { $0.spotId == id }
-            checks.removeAll { $0.spotId == id }
-            phenology[id] = nil
-            return true
-        } catch {
-            print("Error deleting spot:", error)
             return false
         }
     }
@@ -245,5 +237,119 @@ extension SpotStore {
         }
         
         phenology[spotId] = loaded
+    }
+    
+    func delete(_ spot: Spot) async -> Bool {
+        guard let id = spot.id else {
+            return false
+        }
+        do {
+            try await shared.deleteSpot(id)
+            spots.removeAll { $0.id == id }
+            finds.removeAll { $0.spotId == id }
+            checks.removeAll { $0.spotId == id }
+            tripLogs.removeAll { $0.spotId == id }
+            phenology[id] = nil
+            return true
+        } catch {
+            print("Error deleting spot:", error)
+            return false
+        }
+    }
+    
+    func deleteDay(_ day: Date, at spot: Spot) async -> Bool {
+        guard let id = spot.id else {
+            return false
+        }
+        do {
+            try await shared.deleteDay(spotId: id, day: day)
+            finds.removeAll { $0.spotId == id && $0.day == day }
+            checks.removeAll { $0.spotId == id && $0.day == day }
+            await reloadTripLogs()
+            return true
+        } catch {
+            print("Error deleting day:", error)
+            return false
+        }
+    }
+    
+    private func recordOnTrip(spotId: Int64, date: Date, finds newFinds: [NewFind]) async {
+        guard let tripId = activeTrip?.id, Calendar.current.isDateInToday(date) else {
+            return
+        }
+        
+        var logs = newFinds.map {
+            TripLog(id: nil, tripId: tripId, spotId: spotId,
+                    speciesName: $0.speciesName, amount: $0.amount, time: .now)
+        }
+    
+        if logs.isEmpty {
+            logs = [TripLog(id: nil, tripId: tripId, spotId: spotId,
+                            speciesName: nil, amount: 0, time: .now)]
+        }
+        
+        do {
+            try await shared.addTripLogs(logs)
+            await reloadTripLogs()
+        } catch {
+            print("Error adding trip log:", error)
+        }
+    }
+
+    private func reloadTripLogs() async {
+        if let id = activeTrip?.id {
+            tripLogs = (try? await shared.fetchTripLogs(tripId: id)) ?? []
+        }
+    }
+}
+
+// MARK: Trips
+extension SpotStore {
+    @discardableResult func startTrip() async -> Bool {
+        if activeTrip != nil {
+            return false
+        } else {
+            do {
+                activeTrip = try await shared.startTrip()
+                tripPoints = []
+                tripLogs = []
+                return true
+            } catch {
+                print("Error start trip:", error)
+                return false
+            }
+        }
+    }
+    
+    @discardableResult func endTrip() async -> Trip? {
+        guard var trip = activeTrip, let id = trip.id else {
+            return nil
+        }
+        do {
+            try await shared.endTrip(id)
+            trip.endedAt = .now
+            activeTrip = nil
+            tripPoints = []
+            tripLogs = []
+            return trip
+        } catch {
+            print("Error ending trip:", error)
+            return nil
+        }
+    }
+    
+    func addPoint(_ location: CLLocation) async {
+        if let id = activeTrip?.id {
+            do {
+                let point = try await shared.addTripPoint(
+                    tripId: id,
+                    location: location
+                )
+                tripPoints.append(point)
+                tripPoints.sort { $0.time < $1.time }
+            } catch {
+                print("Error adding point:", error)
+            }
+        }
     }
 }

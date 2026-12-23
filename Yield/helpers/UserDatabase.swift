@@ -47,13 +47,47 @@ final class UserDatabase {
                 table.uniqueKey(["spot_id", "day", "species_id"])
             }
             
-            try db.create(table: "checked") { table in
+            try db.create(table: "checked") {
+                table in
+                
                 table.autoIncrementedPrimaryKey("id")
                 table.column("spot_id", .integer).notNull().indexed()
                     .references("spot", onDelete: .cascade)
                 table.column("day", .datetime).notNull()
                 table.column("domain", .text).notNull()
                 table.uniqueKey(["spot_id", "day", "domain"])
+            }
+            
+            try db.create(table: "trip") {
+                table in
+                
+                table.autoIncrementedPrimaryKey("id")
+                table.column("started_at", .datetime).notNull()
+                table.column("ended_at")
+            }
+            
+            try db.create(table: "trip_point") {
+                table in
+                
+                table.autoIncrementedPrimaryKey("id")
+                table.column("trip_id", .integer).notNull().indexed()
+                    .references("trip", onDelete: .cascade)
+                table.column("latitude", .double).notNull()
+                table.column("longitude", .double).notNull()
+                table.column("time", .datetime).notNull()
+            }
+            
+            try db.create(table: "trip_log") {
+                table in
+                
+                table.autoIncrementedPrimaryKey("id")
+                table.column("trip_id", .integer).notNull().indexed()
+                    .references("trip", onDelete: .cascade)
+                table.column("spot_id", .integer).notNull().indexed()
+                    .references("spot", onDelete: .cascade)
+                table.column("species_name", .text)
+                table.column("amount", .integer).notNull()
+                table.column("time", .datetime).notNull()
             }
         }
         try! migrator.migrate(queue)
@@ -124,9 +158,11 @@ extension UserDatabase {
             
             for item in finds {
                 if var existing = try Find
-                    .filter(Column("spot_id") == spotId
-                            && Column("day") == day
-                            && Column("species_id") == item.speciesId)
+                    .filter(
+                        Column("spot_id") == spotId
+                        && Column("day") == day
+                        && Column("species_id") == item.speciesId
+                    )
                     .fetchOne(db) {
                     existing.amount += item.amount
                     try existing.update(db)
@@ -149,15 +185,132 @@ extension UserDatabase {
             
             for domain in domains {
                 let exists = try Checked
-                    .filter(Column("spot_id") == spotId
-                            && Column("day") == day
-                            && Column("domain") == domain)
+                    .filter(
+                        Column("spot_id") == spotId
+                        && Column("day") == day
+                        && Column("domain") == domain
+                    )
                     .fetchCount(db) > 0
                 if !exists {
                     var check = Checked(id: nil, spotId: spotId, day: day, domain: domain)
                     try check.insert(db)
                 }
             }
+        }
+    }
+    
+    func deleteDay(spotId: Int64, day: Date) async throws {
+        guard let nextDay = Calendar.current.date(byAdding: .day, value: 1, to: day) else {
+            return
+        }
+        try await queue.write {
+            db in
+
+            _ = try Find
+                .filter(Column("spot_id") == spotId && Column("day") == day)
+                .deleteAll(db)
+            _ = try Checked
+                .filter(Column("spot_id") == spotId && Column("day") == day)
+                .deleteAll(db)
+            _ = try TripLog
+                .filter(Column("spot_id") == spotId
+                        && Column("time") >= day
+                        && Column("time") < nextDay)
+                .deleteAll(db)
+        }
+    }
+}
+
+// MARK: Trips
+extension UserDatabase {
+    func startTrip() async throws -> Trip {
+        try await queue.write {
+            db in
+
+            var trip = Trip(
+                id: nil,
+                startedAt: .now,
+                endedAt: nil
+            )
+            try trip.insert(db)
+            return trip
+        }
+    }
+    
+    func endTrip(_ id: Int64) async throws {
+        try await queue.write {
+            db in
+            
+            _ = try Trip.filter(Column("id") == id)
+                .updateAll(db, Column("ended_at").set(to: Date.now))
+        }
+    }
+    
+    func fetchActiveTrip() async throws -> Trip? {
+        try await queue.read {
+            db in
+            
+            try Trip.filter(Column("ended_at") == nil)
+                .fetchOne(db)
+        }
+    }
+    
+    func addTripPoint(
+        tripId: Int64,
+    	location: CLLocation
+    ) async throws -> TripPoint {
+        try await queue.write {
+            db in
+            
+            var tripPoint = TripPoint(
+                id: nil,
+                tripId: tripId,
+                latitude: location.coordinate.latitude,
+                longitude: location.coordinate.longitude,
+                time: location.timestamp
+            )
+            try tripPoint.insert(db)
+            return tripPoint
+        }
+    }
+    
+    func fetchTripPoints(tripId: Int64) async throws -> [TripPoint] {
+        try await queue.read {
+            db in
+            
+            try TripPoint.filter(Column("trip_id") == tripId)
+                .order(Column("time"))
+                .fetchAll(db)
+        }
+    }
+    
+    func addTripLogs(_ logs: [TripLog]) async throws {
+        try await queue.write {
+            db in
+            
+            for var log in logs {
+                try log.insert(db)
+            }
+        }
+    }
+    
+    func fetchTripLogs(tripId: Int64) async throws -> [TripLog] {
+        try await queue.read {
+            db in
+            
+            
+            try TripLog.filter(Column("trip_id") == tripId)
+                .fetchAll(db)
+        }
+    }
+    
+    func fetchPastTrips() async throws -> [Trip] {
+        try await queue.read {
+            db in
+
+            try Trip.filter(Column("ended_at") != nil)
+                .order(Column("started_at").desc)
+                .fetchAll(db)
         }
     }
 }

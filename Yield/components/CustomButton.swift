@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct CustomButton: View {
+    @Environment(\.isFieldMode) private var isFieldMode
+    
     let title: String
     let color: Color
     let action: () -> Void
@@ -20,8 +22,8 @@ struct CustomButton: View {
             Text(title)
                 .font(.manropeBold(Font.body))
                 .foregroundStyle(Color.surface)
-                .frame(maxWidth: .infinity)
-                .padding(Size.medium)
+                .frame(maxWidth: .infinity, minHeight: isFieldMode ? Size.fieldTarget : Size.tapTarget)
+                .padding(.horizontal, Size.medium)
                 .background(color, in: RoundedRectangle(cornerRadius: Radius.tile))
         }
     }

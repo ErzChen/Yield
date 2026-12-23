@@ -178,10 +178,11 @@ enum Size {
     static let large: CGFloat = 16
     static let extraLarge: CGFloat = 20
     static let extraExtraLarge: CGFloat = 24
+    static let fieldTarget: CGFloat = 60
     
     // General
     static let barWidth: CGFloat = 120
-    static let infoCardMaxHeight: CGFloat = 420
+    static let popupMaxWidth: CGFloat = 420
     static let stepperFieldWidth: CGFloat = 72
     static let pagePadding: CGFloat = large
     static let handleWidth: CGFloat = 56
