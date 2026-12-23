@@ -112,16 +112,13 @@ struct RootView: View {
         .environment(\.isFieldMode, isFieldMode)
         .dynamicTypeSize(isFieldMode ? DynamicTypeSize.xxLarge... : DynamicTypeSize.xSmall...)
         .preferredColorScheme(appearance.colorScheme)
-        .task {
-            location.onLocation = {
-                newLocation in
-                
-                Task {
-                    await store.addPoint(newLocation)
+        .task(id: store.activeTrip?.id) {
+            while !Task.isCancelled, store.activeTrip != nil {
+                if let end = store.abandonedTripEnd(), await store.endTrip(at: end) != nil {
+                    banners.show("Trip ended automatically", style: .info)
                 }
+                try? await Task.sleep(for: .seconds(60))
             }
-            location.start()
-            await store.load()
         }
     }
 }

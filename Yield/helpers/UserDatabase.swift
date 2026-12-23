@@ -237,12 +237,12 @@ extension UserDatabase {
         }
     }
     
-    func endTrip(_ id: Int64) async throws {
+    func endTrip(_ id: Int64, at date: Date) async throws {
         try await queue.write {
             db in
-            
+
             _ = try Trip.filter(Column("id") == id)
-                .updateAll(db, Column("ended_at").set(to: Date.now))
+                .updateAll(db, Column("ended_at").set(to: date))
         }
     }
     

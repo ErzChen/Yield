@@ -88,11 +88,12 @@ struct DayEntry: Identifiable {
         spots = (try? await shared.fetchSpots()) ?? []
         finds = (try? await shared.fetchFinds()) ?? []
         checks = (try? await shared.fetchChecks()) ?? []
-        activeTrip = try? await shared.fetchActiveTrip()
-        if let id = activeTrip?.id {
+        let trip = try? await shared.fetchActiveTrip()
+        if let id = trip?.id {
             tripPoints = (try? await shared.fetchTripPoints(tripId: id)) ?? []
             tripLogs = (try? await shared.fetchTripLogs(tripId: id)) ?? []
         }
+        activeTrip = trip
     }
 }
 
@@ -317,6 +318,32 @@ extension SpotStore {
 
 // MARK: Trips
 extension SpotStore {
+    static let maxTripLength: TimeInterval = 12 * 60 * 60
+    static let maxIdle: TimeInterval = 4 * 60 * 60
+
+    func abandonedTripEnd(now: Date = .now) -> Date? {
+        guard let trip = activeTrip else {
+            return nil
+        }
+        var lastActive = trip.startedAt
+        if let last = tripPoints.last {
+            let here = CLLocation(latitude: last.latitude, longitude: last.longitude)
+            if let moved = tripPoints.last(where: {
+                here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) > 50
+            }) {
+                lastActive = moved.time
+            }
+        }
+        if let logged = tripLogs.map(\.time).max() {
+            lastActive = max(lastActive, logged)
+        }
+        let limit = trip.startedAt.addingTimeInterval(Self.maxTripLength)
+        if now.timeIntervalSince(lastActive) >= Self.maxIdle {
+            return min(lastActive, limit)
+        }
+        return now >= limit ? limit : nil
+    }
+    
     @discardableResult func startTrip() async -> Bool {
         if activeTrip != nil {
             return false
@@ -333,13 +360,13 @@ extension SpotStore {
         }
     }
     
-    @discardableResult func endTrip() async -> Trip? {
+    @discardableResult func endTrip(at date: Date = .now) async -> Trip? {
         guard var trip = activeTrip, let id = trip.id else {
             return nil
         }
         do {
-            try await shared.endTrip(id)
-            trip.endedAt = .now
+            try await shared.endTrip(id, at: date)
+            trip.endedAt = date
             activeTrip = nil
             tripPoints = []
             tripLogs = []
