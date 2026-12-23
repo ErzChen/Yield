@@ -100,13 +100,6 @@ struct RootView: View {
         .onChange(of: store.activeTrip?.id) {
             location.setRecording(store.activeTrip != nil)
         }
-        .onChange(of: location.coordinate?.latitude) {
-            #if DEBUG
-            if Debug.loadSampleData, let coordinate = location.coordinate {
-                Task { await addSampleData(to: store, at: coordinate) }
-            }
-            #endif
-        }
         .animation(Motion.panel, value: banners.current?.id)
         .background(Color.background)
         .environment(\.isFieldMode, isFieldMode)
@@ -119,6 +112,13 @@ struct RootView: View {
                 }
                 try? await Task.sleep(for: .seconds(60))
             }
+        }
+        .task {
+            #if DEBUG
+            if Debug.loadSampleData, let coordinate = location.coordinate {
+                Task { await addSampleData(to: store, at: coordinate) }
+            }
+            #endif
         }
     }
 }

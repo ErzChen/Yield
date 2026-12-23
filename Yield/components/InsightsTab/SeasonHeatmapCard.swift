@@ -11,6 +11,8 @@ struct SeasonHeatmapCard: View {
     @State private var domain: Domain?
     @State private var picked: HeatPick?
     @State private var showsAll = false
+    @State private var isRevealed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let rowLimit = 6
     private var spotOptions: [DropdownOption<Int64?>] {
@@ -78,6 +80,21 @@ struct SeasonHeatmapCard: View {
                 .fill(Color.surface)
                 .strokeBorder(Color.border, lineWidth: 1)
         }
+        .onScrollVisibilityChange(threshold: 0.5) { isVisible in
+            if isVisible {
+                isRevealed = true
+            }
+        }
+        .onChange(of: spotId) { replay() }
+        .onChange(of: domain) { replay() }
+    }
+
+    private func replay() {
+        isRevealed = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            isRevealed = true
+        }
     }
 
     private var monthHeader: some View {
@@ -107,6 +124,16 @@ struct SeasonHeatmapCard: View {
                     picked = pick
                 } label: {
                     swatch(row.cells[month - 1])
+                        .scaleEffect(isRevealed || reduceMotion ? 1 : 0.3)
+                        .opacity(isRevealed || reduceMotion ? 1 : 0)
+                        .animation(
+                            isRevealed ? Motion.spring.delay(Double(month - 1) * 0.08) : nil,
+                            value: isRevealed
+                        )
+                        .background {
+                            RoundedRectangle(cornerRadius: Size.extraSmall)
+                                .strokeBorder(Color.gridLine, lineWidth: 1)
+                        }
                         .overlay {
                             if picked == pick {
                                 RoundedRectangle(cornerRadius: Size.extraSmall)
