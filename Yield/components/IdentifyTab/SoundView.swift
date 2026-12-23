@@ -32,7 +32,7 @@ struct SoundView: View {
     
     private var hint: String {
         if listener.isListening {
-            return "Stay quiet and point your phone toward the sound. Tap stop when you're done"
+            return "Stay quiet and point your phone speakers toward the sound. Recording automatically stops after 2 minutes"
         }
         if listener.isAnalyzing {
             return "This takes a few seconds"

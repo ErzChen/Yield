@@ -100,6 +100,14 @@ final class SoundListener {
                 }
             }
             startedAt = .now
+            
+            let limit = Task {
+                try? await Task.sleep(for: .seconds(120))
+                if !Task.isCancelled {
+                    stop()
+                }
+            }
+            defer { limit.cancel() }
 
             for await window in windows {
                 let probs = try await model.probabilities(window)
