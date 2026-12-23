@@ -5,6 +5,11 @@ private final class SpotAnnotation: MKPointAnnotation {
     var spot: Spot?
 }
 
+struct MapFocus {
+    let id = UUID()
+    let coordinate: CLLocationCoordinate2D
+}
+
 struct CustomMap: UIViewRepresentable {
     let start: CLLocationCoordinate2D?
     var route: [CLLocationCoordinate2D] = []
@@ -14,6 +19,7 @@ struct CustomMap: UIViewRepresentable {
     var showsCircles = false
     var onSelect: (Spot) -> Void = { _ in }
     var onTap: ((CLLocationCoordinate2D) -> Void)? = nil
+    var focus: MapFocus? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -57,6 +63,7 @@ struct CustomMap: UIViewRepresentable {
         
         coordinator.drawRoute(on: map)
         coordinator.drawSpots(on: map)
+        coordinator.moveToFocus(on: map)
     }
 
     final class Coordinator:
@@ -68,9 +75,24 @@ struct CustomMap: UIViewRepresentable {
         var hasStarted = false
         private var pointCount = 0
         private var spotKey = ""
+        private var focusId: UUID?
 
         init(_ parent: CustomMap) {
             self.parent = parent
+        }
+        
+        func moveToFocus(on map: MKMapView) {
+            guard let focus = parent.focus, focus.id != focusId else {
+                return
+            }
+            focusId = focus.id
+            hasStarted = true
+            map.setUserTrackingMode(.none, animated: false)
+            map.setRegion(MKCoordinateRegion(
+                center: focus.coordinate,
+                latitudinalMeters: 200,
+                longitudinalMeters: 200
+            ), animated: true)
         }
 
         func drawRoute(on map: MKMapView) {

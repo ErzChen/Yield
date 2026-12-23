@@ -4,10 +4,16 @@ import MapKit
 struct TripTab: View {
     @Environment(LocationManager.self) private var location
     @Environment(SpotStore.self) private var store
-    
+    @Environment(BannerCenter.self) private var banners
+
+    @State private var loggingSpot: Spot?
+    @State private var finishedTrip: Trip?
+    @State private var isPickingSpot = false
     @State private var isConfirmingEnd = false
     @State private var isFollowing = true
-    @State private var finishedTrip: Trip?
+    
+    let onCamera: () -> Void
+    let onPin: () -> Void
 
     private var route: [CLLocationCoordinate2D] {
         store.tripPoints.map {
@@ -45,7 +51,12 @@ struct TripTab: View {
     }
     
     private var spotCount: Int {
-        Set(store.tripLogs.map { $0.spotId }).count
+        guard let trip = store.activeTrip else {
+            return 0
+        }
+        return store.spotIds(createdFrom: trip.startedAt, to: .now)
+            .union(store.tripLogs.map(\.spotId))
+            .count
     }
 
     var body: some View {
@@ -65,6 +76,8 @@ struct TripTab: View {
                         stat("Finds", Text("\(findCount)"))
                     }
                     .cardStyle()
+                    
+                    quickActions
                     
                     CustomButton("End trip", color: Color.failure) {
                         isConfirmingEnd = true
@@ -91,6 +104,8 @@ struct TripTab: View {
             .overlay {
                 if isConfirmingEnd {
                     endPopup
+                } else if isPickingSpot {
+                    spotPopup
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -98,6 +113,15 @@ struct TripTab: View {
                 trip in
 
                 TripSummaryPage(trip: trip)
+            }
+            .navigationDestination(item: $loggingSpot) {
+                spot in
+
+                AddFindPage(spotName: spot.name) {
+                    species, amount in
+
+                    log(species, amount: amount, to: spot)
+                }
             }
         }
     }
@@ -146,6 +170,47 @@ struct TripTab: View {
             }
         }
     }
+    
+    private var quickActions: some View {
+        HStack(spacing: Size.small) {
+            CustomButton("Log") {
+                isPickingSpot = true
+            }
+            CustomButton("Pin", action: onPin)
+            CustomButton("Camera", action: onCamera)
+        }
+    }
+
+    private var spotPopup: some View {
+        let spots = location.coordinate.map {
+            nearestSpots(store.spots, to: $0, limit: 3)
+        } ?? Array(store.spots.prefix(3))
+
+        return PopupModal(onCancel: { isPickingSpot = false }) {
+            close in
+
+            Text(spots.isEmpty ? "Pin a spot first" : "Log at which spot?")
+                .font(.besleyMedium(Font.subtitle))
+                .foregroundStyle(Color.textPrimary)
+
+            ForEach(spots) {
+                spot in
+
+                Button {
+                    close {
+                        isPickingSpot = false
+                        loggingSpot = spot
+                    }
+                } label: {
+                    SpotsRow(spot: spot)
+                }
+            }
+
+            CustomButton("Cancel", color: Color.textPrimary) {
+                close { isPickingSpot = false }
+            }
+        }
+    }
 
     private func stat(_ label: String, _ value: Text) -> some View {
         VStack(spacing: Size.extraSmall) {
@@ -173,6 +238,13 @@ struct TripTab: View {
     private func end() {
         Task {
             finishedTrip = await store.endTrip()
+        }
+    }
+
+    private func log(_ species: SpeciesSummary, amount: Int, to spot: Spot) {
+        Task {
+            let saved = await store.logFind(species, amount: amount, to: spot)
+            banners.show(saved ? "Visit saved" : "Save failed", style: saved ? .success : .failure)
         }
     }
 }

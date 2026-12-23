@@ -39,6 +39,7 @@ struct RootView: View {
     
     @State private var currentTab = "Entry"
     @State private var isKeyboardVisible = false
+    @State private var pinRequested = false
     
     var isFieldMode: Bool {
         return store.activeTrip != nil && fieldModeOnTrips || fieldMode
@@ -48,15 +49,24 @@ struct RootView: View {
         VStack(spacing: 0) {
             Group {
                 switch currentTab {
-                case "Today": TodayTab()
+                case "Today": TodayTab(onTrip: { currentTab = "Trip" })
                 case "Insights" : InsightsTab()
                 case "Library": LibraryTab()
                 case "You": YouTab()
                 case "Entry": EntryTab()
-                case "Map": MapTab()
+                case "Map": MapTab(
+                    startsPinning: pinRequested,
+                    onPinStarted: { pinRequested = false }
+                )
                 case "Identify": IdentifyTab()
-                case "Trip": TripTab()
-                default: TodayTab()
+                case "Trip": TripTab(
+                    onCamera: { currentTab = "Identify" },
+                    onPin: {
+                        pinRequested = true
+                        currentTab = "Map"
+                    }
+                )
+                default: TodayTab(onTrip: { currentTab = "Trip" })
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

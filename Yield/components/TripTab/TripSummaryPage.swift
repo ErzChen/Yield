@@ -1,81 +1,37 @@
 import SwiftUI
 import MapKit
 
+private struct CountingText: View, Animatable {
+    var value: Double
+    let format: (Double) -> String
+
+    nonisolated var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    var body: some View {
+        Text(format(value))
+    }
+}
+
 struct TripSummaryPage: View {
-    @State private var route: [CLLocationCoordinate2D] = []
+    @Environment(SpotStore.self) private var store
+
+    @State private var points: [TripPoint] = []
     @State private var logs: [TripLog] = []
-    @State private var animationStart = Date.now
+    @State private var animationStart = Date.distantFuture
+    @State private var isFinished = false
     @State private var run = 0
-    
+
     let trip: Trip
-    
+
     private let animationDuration = 1.0
-    private var duration: String {
-        let end = trip.endedAt ?? trip.startedAt
-        let seconds = max(Int(end.timeIntervalSince(trip.startedAt)), 0)
-        let time = Duration.seconds(seconds)
-        return seconds < 3600
-            ? time.formatted(.time(pattern: .minuteSecond))
-            : time.formatted(.time(pattern: .hourMinuteSecond))
-    }
 
-    private var distance: String {
-        var meters: CLLocationDistance = 0
-        for (a, b) in zip(route, route.dropFirst()) {
-            meters += CLLocation(
-                latitude: a.latitude,
-                longitude: a.longitude
-            ).distance(from: CLLocation(
-                latitude: b.latitude,
-                longitude: b.longitude
-            ))
+    private var route: [CLLocationCoordinate2D] {
+        points.map {
+            CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
         }
-        return Measurement(
-            value: meters,
-            unit: UnitLength.meters
-        ).formatted(.measurement(
-            width: .abbreviated,
-            usage: .road
-        ))
-    }
-    
-    private func traced(at progress: Double) -> [CLLocationCoordinate2D] {
-        guard route.count > 1, progress > 0 else {
-            return []
-        }
-
-        let lengths = zip(route, route.dropFirst()).map {
-            MKMapPoint($0).distance(to: MKMapPoint($1))
-        }
-
-        var remaining = lengths.reduce(0, +) * min(progress, 1)
-        var result = [route[0]]
-
-        for (index, length) in lengths.enumerated() {
-            let a = route[index]
-            let b = route[index + 1]
-
-            if length == 0 {
-                result.append(b)
-                continue
-            }
-
-            if remaining >= length {
-                result.append(b)
-                remaining -= length
-            } else {
-                let t = remaining / length
-
-                result.append(CLLocationCoordinate2D(
-                    latitude: a.latitude + (b.latitude - a.latitude) * t,
-                    longitude: a.longitude + (b.longitude - a.longitude) * t
-                ))
-
-                break
-            }
-        }
-
-        return result
     }
 
     var body: some View {
@@ -84,31 +40,18 @@ struct TripSummaryPage: View {
                 .font(.besleyMedium(Font.title))
                 .foregroundStyle(Color.textPrimary)
 
-            
             TimelineView(.animation(
                 minimumInterval: 1.0 / 60.0,
-                paused: route.count < 2
-            )) { timeline in
+                paused: isFinished
+            )) {
+                timeline in
 
-                let elapsed = timeline.date.timeIntervalSince(animationStart)
-                let progress = min(elapsed / animationDuration, 1)
-
-                TripRouteMap(
-                    route: route,
-                    progress: progress
-                )
-                .clipShape(RoundedRectangle(cornerRadius: Radius.card))
+                replay(at: timeline.date)
             }
-            
-            HStack {
-                stat("Time", duration)
-                stat("Distance", distance)
-                stat("Spots", "\(Set(logs.map(\.spotId)).count)")
-                stat("Finds", "\(logs.reduce(0) { $0 + $1.amount })")
-            }
-            .cardStyle()
 
             CustomButton("Replay") {
+                animationStart = .distantFuture
+                isFinished = false
                 run += 1
             }
         }
@@ -121,14 +64,56 @@ struct TripSummaryPage: View {
         .task(id: run) {
             await load()
             animationStart = .now
+            isFinished = false
+
+            try? await Task.sleep(for: .seconds(animationDuration))
+            if !Task.isCancelled {
+                isFinished = true
+            }
         }
     }
     
     // MARK: Content
     
-    private func stat(_ label: String, _ value: String) -> some View {
+    private func replay(at date: Date) -> some View {
+        let elapsed = max(date.timeIntervalSince(animationStart), 0)
+        let progress = isFinished ? 1 : min(elapsed / animationDuration, 1)
+
+        let end = trip.endedAt ?? trip.startedAt
+        let tripSeconds = end.timeIntervalSince(trip.startedAt) * progress
+        let now = progress == 1 ? end : trip.startedAt.addingTimeInterval(tripSeconds)
+
+        let walked = points.filter { progress == 1 || $0.time <= now }.count
+        let total = meters(route)
+        let soFar = meters(Array(route.prefix(walked)))
+
+        let pastLogs = logs.filter { progress == 1 || $0.time <= now }
+        let spotCount = store.spotIds(createdFrom: trip.startedAt, to: now)
+            .union(pastLogs.map(\.spotId))
+            .count
+
+        return VStack(spacing: Size.large) {
+            TripRouteMap(
+                route: route,
+                progress: total > 0 ? soFar / total : 0
+            )
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card))
+
+            HStack {
+                stat("Time", Text(timeText(Int(tripSeconds))))
+                stat("Distance", counter(soFar, format: distanceText))
+                stat("Spots", counter(Double(spotCount)) { "\(Int($0))" })
+                stat("Finds", counter(Double(pastLogs.reduce(0) { $0 + $1.amount })) { "\(Int($0))" })
+            }
+            .id(run)
+            .monospacedDigit()
+            .cardStyle()
+        }
+    }
+    
+    private func stat(_ label: String, _ value: some View) -> some View {
         VStack(spacing: Size.extraSmall) {
-            Text(value)
+            value
                 .font(.manropeBold(Font.heading))
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(1)
@@ -139,23 +124,37 @@ struct TripSummaryPage: View {
         }
         .frame(maxWidth: .infinity)
     }
+
+    private func counter(_ value: Double, format: @escaping (Double) -> String) -> some View {
+        CountingText(value: value, format: format)
+            .animation(.linear(duration: 0.3), value: value)
+    }
     
     // MARK: Helpers
-    
+
+    private func meters(_ path: [CLLocationCoordinate2D]) -> CLLocationDistance {
+        zip(path, path.dropFirst()).reduce(0) {
+            $0 + MKMapPoint($1.0).distance(to: MKMapPoint($1.1))
+        }
+    }
+
+    private func timeText(_ seconds: Int) -> String {
+        let time = Duration.seconds(seconds)
+        return seconds < 3600
+            ? time.formatted(.time(pattern: .minuteSecond))
+            : time.formatted(.time(pattern: .hourMinuteSecond))
+    }
+
+    private func distanceText(_ meters: CLLocationDistance) -> String {
+        Measurement(value: meters, unit: UnitLength.meters)
+            .formatted(.measurement(width: .abbreviated, usage: .road))
+    }
+
     private func load() async {
         guard let id = trip.id else {
             return
         }
-
-        let points = (try? await UserDatabase.shared.fetchTripPoints(tripId: id)) ?? []
-
+        points = (try? await UserDatabase.shared.fetchTripPoints(tripId: id)) ?? []
         logs = (try? await UserDatabase.shared.fetchTripLogs(tripId: id)) ?? []
-
-        route = points.map {
-            CLLocationCoordinate2D(
-                latitude: $0.latitude,
-                longitude: $0.longitude
-            )
-        }
     }
 }

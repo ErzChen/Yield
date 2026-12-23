@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct DomainPicker: View {
+    @Environment(\.isFieldMode) private var isFieldMode
+    
     private let fill: Color
     private let showsAll: Bool
     private let isSelected: (Domain?) -> Bool
@@ -61,7 +63,7 @@ struct DomainPicker: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity)
-                .frame(height: Size.tapTarget)
+                .frame(height: isFieldMode ? Size.fieldTarget : Size.tapTarget)
                 .bordered(selected ? Color.accent : fill, Radius.tile)
         }
     }

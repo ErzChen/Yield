@@ -18,6 +18,7 @@ struct MapTab: View {
     @Environment(BannerCenter.self) private var banners
     
     @State private var newName = ""
+    @State private var query = ""
     @State private var pendingCoordinate: CLLocationCoordinate2D?
     @State private var selectedSpot: Spot?
     @State private var addingTo: Spot?
@@ -31,9 +32,13 @@ struct MapTab: View {
     @State private var isFollowing = true
     @State private var isSaving = false
     @State private var showsSpots = false
+    @State private var focus: MapFocus?
+    @FocusState private var isSearchFocused: Bool
     
     var find: DraftFind? = nil
     var onSaved: () -> Void = {}
+    var startsPinning = false
+    var onPinStarted: () -> Void = {}
     
     var body: some View {
         NavigationStack {
@@ -93,7 +98,8 @@ struct MapTab: View {
             pending: pendingCoordinate,
             showsCircles: find != nil,
             onSelect: selectSpot,
-            onTap: placePin
+            onTap: placePin,
+            focus: focus
         )
         .ignoresSafeArea(edges: .top)
         .overlay(alignment: .bottomTrailing) {
@@ -199,6 +205,8 @@ struct MapTab: View {
         }
         .overlay(alignment: .top) {
             VStack(spacing: Size.small) {
+                spotSearch
+                
                 if let find {
                     VStack(alignment: .leading, spacing: Size.small) {
                         HStack {
@@ -241,6 +249,10 @@ struct MapTab: View {
         .task {
             try? await Task.sleep(for: .milliseconds(300))
             showsSpots = true
+            if startsPinning {
+                onPinStarted()
+                startPending()
+            }
         }
         .onChange(of: store.spots) {
             if let selected = selectedSpot {
@@ -259,6 +271,56 @@ struct MapTab: View {
         }
     }
     
+    private var spotSearch: some View {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = store.spots.filter { $0.name.localizedCaseInsensitiveContains(text) }
+
+        return VStack(spacing: Size.small) {
+            HStack(spacing: Size.small) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Color.textSecondary)
+                TextField("Search spots", text: $query)
+                    .font(.manropeRegular(Font.body))
+                    .foregroundStyle(Color.textPrimary)
+                    .focused($isSearchFocused)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                }
+            }
+            .padding(Size.medium)
+            .bordered(.surface, Radius.tile)
+
+            if !text.isEmpty {
+                VStack(spacing: Size.small) {
+                    if matches.isEmpty {
+                        Text("No spots found")
+                            .font(.manropeRegular(Font.bodySmall))
+                            .foregroundStyle(Color.textSecondary)
+                            .frame(maxWidth: .infinity)
+                    }
+                    ForEach(matches.prefix(4)) {
+                        spot in
+
+                        Button {
+                            openResult(spot)
+                        } label: {
+                            SpotsRow(spot: spot)
+                        }
+                    }
+                }
+                .padding(Size.small)
+                .bordered(.surface, Radius.card)
+            }
+        }
+    }
+    
     private var Pin: some View {
         Image(systemName: "mappin")
             .font(.system(size: Size.iconInline))
@@ -269,6 +331,16 @@ struct MapTab: View {
     }
     
     // MARK: Helpers
+    
+    private func openResult(_ spot: Spot) {
+        query = ""
+        isSearchFocused = false
+        isFollowing = false
+        focus = MapFocus(coordinate: spot.coordinate)
+        logging = nil
+        checkingNothing = nil
+        selectSpot(spot)
+    }
     
     private func selectSpot(_ spot: Spot) {
         pendingCoordinate = nil

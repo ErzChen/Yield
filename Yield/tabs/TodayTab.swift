@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct TodayTab: View {
+    @Environment(SpotStore.self) private var store
+
+    let onTrip: () -> Void
+    
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -8,6 +12,25 @@ struct TodayTab: View {
                     Text("Today")
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
+                    
+                    if let trip = store.activeTrip {
+                        Button(action: onTrip) {
+                            HStack(spacing: Size.medium) {
+                                Image(systemName: "figure.walk")
+                                Text("Trip in progress")
+                                Spacer()
+                                Text(trip.startedAt, style: .timer)
+                                    .monospacedDigit()
+                                    .multilineTextAlignment(.trailing)
+                                Image(systemName: "chevron.right")
+                            }
+                            .font(.manropeBold(Font.body))
+                            .foregroundStyle(Color.surface)
+                            .padding(Size.large)
+                            .background(Color.accent, in: RoundedRectangle(cornerRadius: Radius.card))
+                        }
+                    }
+                    
                     NearbySpotsCard()
                     LikelyWeekly()
                 }

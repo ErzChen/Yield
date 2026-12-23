@@ -51,6 +51,7 @@ struct FindRow: View {
 }
 
 struct EntryTab: View {
+    @Environment(\.isFieldMode) private var isFieldMode
     @Environment(SpotStore.self) private var store
     @Environment(LocationManager.self) private var location
     @Environment(BannerCenter.self) private var banners
@@ -250,7 +251,7 @@ struct EntryTab: View {
                 .font(.manropeMedium(Font.bodySmall))
                 .foregroundStyle(isSelected ? Color.surface : Color.textPrimary)
                 .frame(maxWidth: .infinity)
-                .frame(height: Size.tapTarget)
+                .frame(height: isFieldMode ? Size.fieldTarget : Size.tapTarget)
                 .bordered(isSelected ? .accent : .background, Radius.tile)
         }
     }

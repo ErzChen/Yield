@@ -1,8 +1,14 @@
 import SwiftUI
 
 struct AmountStepper: View {
+    @Environment(\.isFieldMode) private var isFieldMode
+    
     @Binding var amount: Int
     @FocusState private var focused: Bool
+    
+    private var target: CGFloat {
+        isFieldMode ? Size.fieldTarget : Size.tapTarget
+    }
 
     var body: some View {
         Button {
@@ -10,7 +16,7 @@ struct AmountStepper: View {
         } label: {
             Image(systemName: "minus")
                 .font(.system(size: Size.iconInline, weight: .semibold))
-                .frame(width: Size.tapTarget, height: Size.tapTarget)
+                .frame(width: target, height: target)
                 .background(Color.background)
                 .clipShape(Circle())
                 .contentShape(Circle())
@@ -27,7 +33,7 @@ struct AmountStepper: View {
             .keyboardType(.numberPad)
             .monospacedDigit()
             .multilineTextAlignment(.center)
-            .frame(width: Size.stepperFieldWidth, height: Size.tapTarget)
+            .frame(width: Size.stepperFieldWidth, height: target)
             .bordered(.background, Radius.tile)
             .foregroundStyle(Color.textPrimary)
         
@@ -36,7 +42,7 @@ struct AmountStepper: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: Size.iconInline, weight: .semibold))
-                .frame(width: Size.tapTarget, height: Size.tapTarget)
+                .frame(width: target, height: target)
                 .background(Color.background)
                 .clipShape(Circle())
                 .contentShape(Circle())

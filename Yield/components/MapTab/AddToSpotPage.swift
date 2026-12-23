@@ -86,9 +86,7 @@ struct AddToSpotPage: View {
         }) {
             find in
             
-            MapTab(find: find) {
-                savedOnMap = true
-            }
+            MapTab(find: find, onSaved: { savedOnMap = true })
         }
     }
 

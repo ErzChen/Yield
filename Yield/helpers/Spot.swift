@@ -154,7 +154,7 @@ extension SpotStore {
         at coordinate: CLLocationCoordinate2D
     ) async -> Spot? {
         do {
-            let newSpot = try await shared.addSpot(name, coordinate)
+            let newSpot = try await shared.addSpot(uniqueName(name), coordinate)
             spots.append(newSpot)
             return newSpot
         } catch {
@@ -196,15 +196,27 @@ extension SpotStore {
             return false
         }
         do {
-            try await shared.renameSpot(id, to: name)
+            let newName = uniqueName(name, excluding: id)
+            try await shared.renameSpot(id, to: newName)
             if let index = spots.firstIndex(where: { $0.id == id }) {
-                spots[index].name = name
+                spots[index].name = newName
             }
             return true
         } catch {
             print("Error renaming spot:", error)
             return false
         }
+    }
+    
+    func uniqueName(_ name: String, excluding id: Int64? = nil) -> String {
+        let taken = Set(spots.filter { $0.id != id }.map { $0.name.lowercased() })
+        var candidate = name
+        var number = 2
+        while taken.contains(candidate.lowercased()) {
+            candidate = "\(name) (\(number))"
+            number += 1
+        }
+        return candidate
     }
 }
 
@@ -351,5 +363,13 @@ extension SpotStore {
                 print("Error adding point:", error)
             }
         }
+    }
+    
+    func spotIds(createdFrom start: Date, to end: Date) -> Set<Int64> {
+        Set(
+            spots
+                .filter { $0.createdAt >= start && $0.createdAt <= end }
+                .compactMap(\.id)
+        )
     }
 }
