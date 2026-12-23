@@ -75,9 +75,13 @@ struct AlmanacPage: View {
                     }
                     .zIndex(1)
 
-                    monthByMonth(review)
-                    speciesList("Species", review.species, $visibleSpecies)
-                    speciesList(missedTitle(year), review.missed, $visibleMissed)
+                    VStack(alignment: .leading, spacing: Size.extraExtraLarge) {
+                        monthByMonth(review)
+                        speciesList("Species", review.species, $visibleSpecies)
+                        speciesList(missedTitle(year), review.missed, $visibleMissed)
+                    }
+                    .transition(.listRow)
+                    .id(year)
                 }
             }
             .padding(.horizontal, Size.pagePadding)
@@ -124,6 +128,7 @@ struct AlmanacPage: View {
                     } label: {
                         outlookRow(item, spot.name)
                     }
+                    .transition(.listRow)
                 }
             }
             
@@ -196,8 +201,11 @@ struct AlmanacPage: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: Size.small) {
                 heading(title)
-                ForEach(items.prefix(visible.wrappedValue)) { item in
+                ForEach(items.prefix(visible.wrappedValue)) {
+                    item in
+                    
                     speciesRow(item)
+                        .transition(.listRow)
                 }
                 ShowMoreButtons(
                     visible: visible,

@@ -43,11 +43,24 @@ struct SpeciesCard: View {
     let urlString: String?
     let commonName: String
     let sciName: String
+    var rank: Int? = nil
+    var note: String? = nil
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SpeciesPhoto(speciesId: speciesId, urlString: urlString)
                 .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay(alignment: .topLeading) {
+                    if let rank {
+                        Text("\(rank)")
+                            .font(.manropeBold(Font.label))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.onImage)
+                            .frame(width: Size.extraExtraLarge, height: Size.extraExtraLarge)
+                            .background(Circle().fill(Color.overlayStrong))
+                            .padding(Size.small)
+                    }
+                }
             
             VStack(alignment: .leading) {
                 Text(commonName)
@@ -59,6 +72,12 @@ struct SpeciesCard: View {
                     .italic()
                     .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
+                if let note {
+                    Text(note)
+                        .font(.manropeMedium(Font.caption))
+                        .foregroundStyle(Color.accent)
+                        .padding(.top, Size.extraSmall)
+                }
             }
             .padding(.vertical, Size.small)
             .padding(.horizontal, Size.medium)

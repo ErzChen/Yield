@@ -48,12 +48,19 @@ struct ShowMoreButtons: View {
         if total > step {
             HStack {
                 if visible > step {
-                    button("Show less") { visible = step }
+                    button("Show less") {
+                        withAnimation(Motion.panel) { visible = step }
+                    }
                 }
                 if visible < total {
-                    button("Show more") { visible += step }
+                    button("Show more") {
+                        withAnimation(Motion.panel) { visible += step }
+                    }
                 }
             }
+            .fadeIn()
+            .transition(.identity)
+            .id(visible)
         }
     }
 

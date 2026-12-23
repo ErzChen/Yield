@@ -37,7 +37,9 @@ struct DayCard: View {
             }
             .padding(0)
 
-            ForEach(visibleFinds, id: \.speciesId) { find in
+            ForEach(visibleFinds, id: \.speciesId) {
+                find in
+                
                 HStack {
                     Text(find.speciesName)
                         .font(.manropeRegular(Font.bodySmall))
@@ -49,6 +51,7 @@ struct DayCard: View {
                         .monospacedDigit()
                         .foregroundStyle(Color.textSecondary)
                 }
+                .transition(.listRow)
             }
 
             if entry.finds.count > limit {

@@ -40,6 +40,7 @@ struct LibraryTab: View {
                             DomainSection {
                                 domain in
                                 
+                                results = []
                                 selectedDomain = domain
                             }
                         }
@@ -87,6 +88,8 @@ struct LibraryTab: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                .fadeIn()
+                .id(selectedDomain?.id ?? "all")
             }
             .padding(.horizontal, Size.pagePadding)
             .padding(.bottom, Size.pagePadding)

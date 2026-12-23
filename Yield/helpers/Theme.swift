@@ -125,6 +125,20 @@ struct BorderedModifier: ViewModifier {
     }
 }
 
+struct FadeInModifier: ViewModifier {
+    @State private var isVisible = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isVisible ? 1 : 0)
+            .onAppear {
+                withAnimation(Motion.fade) {
+                    isVisible = true
+                }
+            }
+    }
+}
+
 extension View {
     func appShadow() -> some View {
         shadow(color: Color.shadowColor, radius: 8, y: 3)
@@ -136,6 +150,16 @@ extension View {
     
     func bordered(_ fill: Color, _ radius: CGFloat) -> some View {
         modifier(BorderedModifier(fill: fill, radius: radius))
+    }
+    
+    func fadeIn() -> some View {
+        modifier(FadeInModifier())
+    }
+}
+
+extension AnyTransition {
+    static var listRow: AnyTransition {
+        .move(edge: .top).combined(with: .opacity)
     }
 }
 

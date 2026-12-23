@@ -42,10 +42,30 @@ func cellId(_ coord: CLLocationCoordinate2D) -> String {
     return "\(y)_\(x)"
 }
 
-func currentWeek(_ date: Date = .now) -> Int {
+nonisolated func currentWeek(_ date: Date = .now) -> Int {
     var calendar = Calendar(identifier: .iso8601)
     calendar.timeZone = .current
     return min(max(calendar.component(.weekOfYear, from: date), 1), 52)
+}
+
+nonisolated func weeksInMonth(_ date: Date = .now) -> Set<Int> {
+    let calendar = Calendar.current
+    guard let month = calendar.dateInterval(of: .month, for: date) else {
+        return [currentWeek(date)]
+    }
+
+    var weeks: Set<Int> = []
+    var day = month.start
+    while day < month.end {
+        if calendar.component(.weekday, from: day) == 5 {
+            weeks.insert(currentWeek(day))
+        }
+        guard let next = calendar.date(byAdding: .day, value: 1, to: day) else {
+            break
+        }
+        day = next
+    }
+    return weeks
 }
 
 // MARK: Packed seasonality
@@ -121,81 +141,80 @@ final class SpeciesDatabase {
 }
 
 // MARK: Today Tab
-struct LikelySpecies: Identifiable {
-    let id: Int
-    let common_name: String
-    let sci_name: String
-    let domain: String
+nonisolated struct LikelySpecies: Identifiable {
+    let species: SpeciesSummary
     let phenology: Double
-    let share: Double
-    let n_obs: Int
+    let score: Double
+
+    var id: Int { species.id }
+
+    var timing: String {
+        if phenology >= 0.75 {
+            return "Near peak"
+        }
+        return phenology >= 0.4 ? "In season" : "Off peak"
+    }
 }
 
 extension SpeciesDatabase {
     func fetchLikely(
         _ coordinate: CLLocationCoordinate2D,
-        _ date: Date,
+        _ weeks: Set<Int> = [currentWeek()],
         _ minObs: Int = 5
     ) async -> [LikelySpecies] {
-        guard let queue = queue else {
+        guard let queue else {
             return []
         }
-        
+
         let cell = cellId(coordinate)
-        let week = currentWeek(date)
-        
+
         do {
             return try await queue.read {
                 db in
-                
+
                 let rows = try Row.fetchAll(db, sql: """
-                    SELECT s.id, s.common_name, s.sci_name, s.domain, p.d
+                    SELECT s.id, s.common_name, s.sci_name, s.domain, i.url, p.d
                     FROM season_packed p
                     JOIN species s ON s.id = p.species_id
+                    LEFT JOIN species_image i ON i.species_id = s.id AND i.position = 0
                     WHERE p.cell_id = ?
                 """, arguments: [cell])
-                
-                var scored: [(species: LikelySpecies, score: Double)] = []
-                
-                for row in rows {
+
+                let scored = rows.compactMap {
+                    row -> LikelySpecies? in
+
                     let data: Data = row["d"]
                     let points = SeasonBlob.decode(data)
-                    
+                    let inRange = points.filter { weeks.contains($0.week) }
+                    let observations = inRange.reduce(0) { $0 + $1.nObs }
+
                     guard
                         let peak = points.map(\.share).max(),
-                        peak > 0,
-                        let now = points.first(where: { $0.week == week }),
-                        now.nObs >= minObs
+                        let best = inRange.map(\.share).max(),
+                        best > 0,
+                        observations >= minObs
                     else {
-                        continue
+                        return nil
                     }
-                    
-                    let phenology = now.share / peak
-                    let n = Double(now.nObs)
-                    let score = phenology * now.share * (n / (n + 10))
-                    
-                    scored.append((
-                        LikelySpecies(
+
+                    let phenology = best / peak
+                    let share = inRange.reduce(0) { $0 + $1.share } / Double(weeks.count)
+                    let n = Double(observations)
+
+                    return LikelySpecies(
+                        species: SpeciesSummary(
                             id: row["id"],
                             common_name: row["common_name"],
                             sci_name: row["sci_name"],
                             domain: row["domain"],
-                            phenology: phenology,
-                            share: now.share,
-                            n_obs: now.nObs
+                            url: row["url"]
                         ),
-                        score
-                    ))
+                        phenology: phenology,
+                        score: phenology * share * (n / (n + 10))
+                    )
                 }
-                
-                let byDomain = Dictionary(grouping: scored) { $0.species.domain }
-                let top = byDomain.values.flatMap {
-                    group in
-                    
-                    group.sorted { $0.score > $1.score }.prefix(3)
-                }
-                
-                return top.map(\.species).sorted { $0.phenology > $1.phenology }
+
+                return scored.sorted { $0.score > $1.score }
             }
         } catch {
             print("Database read error:", error)

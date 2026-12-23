@@ -43,8 +43,11 @@ struct SeasonHeatmapCard: View {
             } else {
                 VStack(spacing: Size.extraSmall) {
                     monthHeader
-                    ForEach(visibleRows) { row in
+                    ForEach(visibleRows) {
+                        row in
+                        
                         heatRow(row)
+                            .transition(.listRow)
                     }
                 }
 

@@ -25,8 +25,10 @@ struct IdentifyTab: View {
                 switch mode {
                 case .photo:
                     PhotoView(photos: $photos, isReviewing: $isReviewing)
+                        .fadeIn()
                 case .sound:
                     SoundView()
+                        .fadeIn()
                 }
             }
             .padding(Size.pagePadding)

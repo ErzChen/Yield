@@ -224,6 +224,7 @@ struct SpotPage: View {
                             row in
 
                             SpeciesReliabilityRow(row: row)
+                                .transition(.listRow)
                         }
 
                         ShowMoreButtons(
@@ -247,6 +248,7 @@ struct SpotPage: View {
                                 entry: entry,
                                 onDeleteDay: { dayToDelete = entry }
                             )
+                            .transition(.listRow)
                         }
 
                         ShowMoreButtons(

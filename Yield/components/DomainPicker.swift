@@ -53,9 +53,7 @@ struct DomainPicker: View {
         let selected = isSelected(domain)
 
         return Button {
-            withAnimation(Motion.fade) {
-                onTap(domain)
-            }
+            onTap(domain)
         } label: {
             Text(title)
                 .font(.manropeMedium(Font.bodySmall))
@@ -65,6 +63,7 @@ struct DomainPicker: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: isFieldMode ? Size.fieldTarget : Size.tapTarget)
                 .bordered(selected ? Color.accent : fill, Radius.tile)
+                .animation(Motion.fade, value: selected)
         }
     }
 }

@@ -38,6 +38,7 @@ struct InsightsTab: View {
                                 } label: {
                                     SpotsRow(spot: spot)
                                 }
+                                .transition(.listRow)
                             }
                             ShowMoreButtons(
                                 visible: $visibleSpots,

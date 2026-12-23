@@ -98,11 +98,15 @@ struct EntryTab: View {
                         
                         if hasFoundSpecies {
                             speciesMode
+                                .fadeIn()
                         } else {
-                            Text("What were you looking for?")
-                                .font(.manropeRegular(Font.body))
-                                .foregroundStyle(Color.textSecondary)
-                            DomainPicker(selection: $domains, fill: Color.background)
+                            VStack(alignment: .leading, spacing: Size.large) {
+                                Text("What were you looking for?")
+                                    .font(.manropeRegular(Font.body))
+                                    .foregroundStyle(Color.textSecondary)
+                                DomainPicker(selection: $domains, fill: Color.background)
+                            }
+                            .fadeIn()
                         }
                         
                         CustomButton("Save visit", action: save)
@@ -176,8 +180,11 @@ struct EntryTab: View {
                 $find in
                 
                 FindRow(find: $find, onRemove: {
-                    finds.removeAll(where: { $0.id == find.id })
+                    withAnimation(Motion.panel) {
+                        finds.removeAll(where: { $0.id == find.id })
+                    }
                 })
+                .transition(.listRow)
             }
             
             CustomButton("Add species") {

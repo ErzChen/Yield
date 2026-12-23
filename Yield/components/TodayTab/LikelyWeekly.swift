@@ -1,27 +1,13 @@
 import SwiftUI
 
-private struct LikelyItem: Identifiable {
-    let species: SpeciesSummary
-    let phenology: Double
-
-    var id: Int { species.id }
-
-    var timing: String {
-        if phenology >= 0.75 {
-            return "Near peak"
-        }
-        return phenology >= 0.4 ? "In season" : "Off peak"
-    }
-}
-
 struct LikelyWeekly: View {
     @Environment(LocationManager.self) private var location
 
-    @State private var items: [LikelyItem] = []
+    @State private var items: [LikelySpecies] = []
     @State private var isLoading = true
     @State private var selectedDomain = "fungi"
     
-    private var visibleItems: [LikelyItem] {
+    private var visibleItems: [LikelySpecies] {
         Array(items.filter { $0.species.domain == selectedDomain }.prefix(3))
     }
 
@@ -53,6 +39,7 @@ struct LikelyWeekly: View {
                     } label: {
                         row(item)
                     }
+                    .fadeIn()
                 }
             }
         }
@@ -63,7 +50,8 @@ struct LikelyWeekly: View {
     }
 
     // MARK: Content
-    private func row(_ item: LikelyItem) -> some View {
+    
+    private func row(_ item: LikelySpecies) -> some View {
         let domain = domains.first { $0.id == item.species.domain }?.title ?? ""
 
         return HStack(spacing: Size.medium) {
@@ -97,12 +85,7 @@ struct LikelyWeekly: View {
         }
         isLoading = true
 
-        var loaded: [LikelyItem] = []
-        for likely in await SpeciesDatabase.shared.fetchLikely(coordinate, .now) {
-            if let species = await SpeciesDatabase.shared.summary(likely.id) {
-                loaded.append(LikelyItem(species: species, phenology: likely.phenology))
-            }
-        }
+        let loaded = await SpeciesDatabase.shared.fetchLikely(coordinate)
 
         guard !Task.isCancelled else {
             return

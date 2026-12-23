@@ -33,6 +33,7 @@ struct TodayTab: View {
                     
                     NearbySpotsCard()
                     LikelyWeekly()
+                    LikelyRankingCard()
                 }
                 .padding(Size.pagePadding)
             }
