@@ -6,8 +6,13 @@ struct CameraPreview: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
-        view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspectFill
+
+        Task {
+            @MainActor in
+            
+            view.previewLayer.session = session
+        }
         return view
     }
 

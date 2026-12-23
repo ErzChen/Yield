@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SpeciesRowCard: View {
     let species: SpeciesSummary
+    var fill = Color.surface
+    var radius = Radius.card
     
     var body: some View {
         HStack(spacing: Size.medium) {
@@ -23,53 +25,27 @@ struct SpeciesRowCard: View {
         }
         .padding(Size.small)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .bordered(.surface, Radius.card)
+        .bordered(fill, radius)
     }
 }
 
 struct AddFindPage: View {
-    @Environment(LocationManager.self) private var location
     @Environment(\.dismiss) private var dismiss
-
-    @State private var query = ""
-    @State private var results: [SpeciesSummary] = []
     @State private var selected: SpeciesSummary?
 
     let spotName: String
     let onSave: (SpeciesSummary, Int) -> Void
 
-    private var isSearching: Bool {
-        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var localCells: [String]? {
-        guard !isSearching, let coord = location.coordinate else {
-            return nil
-        }
-        return cellIds(coord, SpeciesDatabase.maxRadius)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Size.medium) {
             header
-            SearchBar(prompt: "Search species", text: $query)
-            ScrollView {
-                VStack(spacing: Size.small) {
-                    ForEach(results) {
-                        species in
-
-                        Button {
-                            withAnimation(Motion.panel) {
-                                selected = species
-                            }
-                        } label: {
-                            SpeciesRowCard(species: species)
-                        }
-                    }
+            SpeciesSearchList(
+                bottomPadding: selected == nil ? 0 : Size.spotModalMaxHeight
+            ) { species in
+                withAnimation(Motion.panel) {
+                    selected = species
                 }
-                .padding(.bottom, selected == nil ? 0 : Size.spotModalMaxHeight)
             }
-            .scrollIndicators(.hidden)
         }
         .padding(.horizontal, Size.pagePadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -92,19 +68,6 @@ struct AddFindPage: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             DismissButton()
-        }
-        .task(id: query) {
-            if isSearching {
-                try? await Task.sleep(for: .milliseconds(200))
-                guard !Task.isCancelled else {
-                    return
-                }
-            }
-            let page = await SpeciesDatabase.shared.search(query, nil, 30, 0, localCells)
-            guard !Task.isCancelled else {
-                return
-            }
-            results = page
         }
     }
     
@@ -140,26 +103,11 @@ struct FindInputModal: View {
 
     var body: some View {
         SheetModal(onClose: onCancel) {
-            HStack(spacing: Size.medium) {
-                SpeciesPhoto(speciesId: species.id, urlString: species.url)
-                    .frame(width: Size.speciesThumb, height: Size.speciesThumb)
-                    .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(species.common_name)
-                        .font(.besleyMedium(Font.body))
-                        .foregroundStyle(Color.textPrimary)
-                        .lineLimit(1)
-                    Text(species.sci_name)
-                        .font(.manropeRegular(Font.label))
-                        .italic()
-                        .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-            }
-            .padding(Size.small)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .bordered(.background, Radius.tile)
+            SpeciesRowCard(
+                species: species,
+                fill: Color.background,
+                radius: Radius.tile
+            )
 
             HStack {
                 Text("Amount")

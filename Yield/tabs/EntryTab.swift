@@ -65,11 +65,7 @@ struct EntryTab: View {
     @State private var isSaving = false
     
     private var sortedSpots: [Spot] {
-        guard let coordinate = location.coordinate else {
-            return store.spots
-        }
-        
-        return nearestSpots(store.spots, to: coordinate, limit: store.spots.count)
+        store.spotsByDistance(from: location.coordinate)
     }
     
     private var canSave: Bool {

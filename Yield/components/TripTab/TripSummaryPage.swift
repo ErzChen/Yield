@@ -84,8 +84,8 @@ struct TripSummaryPage: View {
         let now = progress == 1 ? end : trip.startedAt.addingTimeInterval(tripSeconds)
 
         let walked = points.filter { progress == 1 || $0.time <= now }.count
-        let total = meters(route)
-        let soFar = meters(Array(route.prefix(walked)))
+        let total = pathMeters(route)
+        let soFar = pathMeters(Array(route.prefix(walked)))
 
         let pastLogs = logs.filter { progress == 1 || $0.time <= now }
         let spotCount = store.spotIds(createdFrom: trip.startedAt, to: now)
@@ -100,29 +100,15 @@ struct TripSummaryPage: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))
 
             HStack {
-                stat("Time", Text(timeText(Int(tripSeconds))))
-                stat("Distance", counter(soFar, format: distanceText))
-                stat("Spots", counter(Double(spotCount)) { "\(Int($0))" })
-                stat("Finds", counter(Double(pastLogs.reduce(0) { $0 + $1.amount })) { "\(Int($0))" })
+                TripStat("Time", Text(timeText(Int(tripSeconds))))
+                TripStat("Distance", Text(formatDistance(soFar)))
+                TripStat("Spots", counter(Double(spotCount)) { "\(Int($0))" })
+                TripStat("Finds", counter(Double(pastLogs.reduce(0) { $0 + $1.amount })) { "\(Int($0))" })
             }
             .id(run)
             .monospacedDigit()
             .cardStyle()
         }
-    }
-    
-    private func stat(_ label: String, _ value: some View) -> some View {
-        VStack(spacing: Size.extraSmall) {
-            value
-                .font(.manropeBold(Font.heading))
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(label)
-                .font(.manropeRegular(Font.label))
-                .foregroundStyle(Color.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private func counter(_ value: Double, format: @escaping (Double) -> String) -> some View {
@@ -132,22 +118,11 @@ struct TripSummaryPage: View {
     
     // MARK: Helpers
 
-    private func meters(_ path: [CLLocationCoordinate2D]) -> CLLocationDistance {
-        zip(path, path.dropFirst()).reduce(0) {
-            $0 + MKMapPoint($1.0).distance(to: MKMapPoint($1.1))
-        }
-    }
-
     private func timeText(_ seconds: Int) -> String {
         let time = Duration.seconds(seconds)
         return seconds < 3600
             ? time.formatted(.time(pattern: .minuteSecond))
             : time.formatted(.time(pattern: .hourMinuteSecond))
-    }
-
-    private func distanceText(_ meters: CLLocationDistance) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
     }
 
     private func load() async {

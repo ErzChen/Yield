@@ -181,7 +181,7 @@ func speciesReliabilities(
 func nearestSpots(
     _ spots: [Spot],
     to coordinate: CLLocationCoordinate2D,
-    limit: Int = 5
+    limit: Int = 3
 ) -> [Spot] {
     let here = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
     

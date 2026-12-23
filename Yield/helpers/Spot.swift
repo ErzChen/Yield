@@ -105,8 +105,8 @@ struct DayEntry: Identifiable {
 
 // MARK: Today Tab
 extension SpotStore {
-    func nearby(_ coordinate: CLLocationCoordinate2D, limit: Int = 5) -> [Spot] {
-        return nearestSpots(spots, to: coordinate)
+    func nearby(_ coordinate: CLLocationCoordinate2D, limit: Int = 3) -> [Spot] {
+        return nearestSpots(spots, to: coordinate, limit: 3)
     }
 }
 
@@ -121,6 +121,13 @@ extension SpotStore {
         let here = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         let there = CLLocation(latitude: closest.latitude, longitude: closest.longitude)
         return here.distance(from: there) < Self.minimumDistance ? closest : nil
+    }
+    
+    func spotsByDistance(from coordinate: CLLocationCoordinate2D?) -> [Spot] {
+        guard let coordinate else {
+            return spots
+        }
+        return nearestSpots(spots, to: coordinate, limit: spots.count)
     }
 
     func logFind(_ species: SpeciesSummary, amount: Int, to spot: Spot) async -> Bool {

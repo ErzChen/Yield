@@ -15,10 +15,7 @@ struct AddToSpotPage: View {
     @State private var savedOnMap = false
 
     private var sortedSpots: [Spot] {
-        guard let coordinate = location.coordinate else {
-            return store.spots
-        }
-        return nearestSpots(store.spots, to: coordinate, limit: store.spots.count)
+        store.spotsByDistance(from: location.coordinate)
     }
 
     var body: some View {

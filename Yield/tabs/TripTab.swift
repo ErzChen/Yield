@@ -25,25 +25,7 @@ struct TripTab: View {
     }
     
     private var distanceText: String {
-        var meters: CLLocationDistance = 0
-        for (a, b) in zip(route, route.dropFirst()) {
-            let locationA = CLLocation(
-                latitude: a.latitude,
-                longitude: a.longitude
-            )
-            let locationB = CLLocation(
-                latitude: b.latitude,
-                longitude: b.longitude
-            )
-            meters += locationA.distance(from: locationB)
-        }
-        return Measurement(
-            value: meters,
-            unit: UnitLength.meters
-        ).formatted(.measurement(
-            width: .abbreviated,
-            usage: .road
-        ))
+        formatDistance(pathMeters(route))
     }
     
     private var findCount: Int {
@@ -136,17 +118,8 @@ struct TripTab: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: Radius.card))
         .overlay(alignment: .bottomTrailing) {
-            Button {
-                isFollowing = true
-            } label: {
-                Image(systemName: isFollowing ? "location.fill" : "location")
-                    .font(.system(size: Size.iconNav))
-                    .foregroundStyle(Color.accent)
-                    .frame(width: Size.tapTarget, height: Size.tapTarget)
-                    .background(Color.surface, in: Circle())
-                    .appShadow()
-            }
-            .padding(Size.medium)
+            RecenterButton(isFollowing: $isFollowing)
+                .padding(Size.medium)
         }
     }
 
@@ -182,9 +155,7 @@ struct TripTab: View {
     }
 
     private var spotPopup: some View {
-        let spots = location.coordinate.map {
-            nearestSpots(store.spots, to: $0, limit: 3)
-        } ?? Array(store.spots.prefix(3))
+        let spots = Array(store.spotsByDistance(from: location.coordinate).prefix(3))
 
         return PopupModal(onCancel: { isPickingSpot = false }) {
             close in
