@@ -2,7 +2,13 @@ import Foundation
 import CoreLocation
 import GRDB
 
-struct Spot: Identifiable, Codable, Hashable, FetchableRecord, MutablePersistableRecord {
+struct Spot:
+    Identifiable,
+    Codable,
+    Hashable,
+    FetchableRecord,
+    MutablePersistableRecord {
+    
     var id: Int64?
     var name: String
     var latitude: Double
@@ -209,12 +215,15 @@ extension SpotStore {
         }
     }
     
+    static let maxNameLength = 40
+    
     func uniqueName(_ name: String, excluding id: Int64? = nil) -> String {
+        let base = String(name.prefix(Self.maxNameLength))
         let taken = Set(spots.filter { $0.id != id }.map { $0.name.lowercased() })
-        var candidate = name
+        var candidate = base
         var number = 2
         while taken.contains(candidate.lowercased()) {
-            candidate = "\(name) (\(number))"
+            candidate = "\(base) (\(number))"
             number += 1
         }
         return candidate

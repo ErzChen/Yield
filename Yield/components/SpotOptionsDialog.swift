@@ -39,6 +39,9 @@ struct SpotOptionsDialog: View {
                 confirmDelete(close)
             }
         }
+        .onChange(of: name) {
+            name = String(name.prefix(SpotStore.maxNameLength))
+        }
     }
 
     // MARK: Content

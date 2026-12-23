@@ -247,6 +247,9 @@ struct SaveSpotModal: View {
                 .opacity(isSaving ? 0.4 : 1)
             }
         }
+        .onChange(of: name) {
+            name = String(name.prefix(SpotStore.maxNameLength))
+        }
     }
 }
 
