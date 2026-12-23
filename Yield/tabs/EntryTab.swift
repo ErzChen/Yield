@@ -109,19 +109,9 @@ struct EntryTab: View {
                             DomainPicker(selection: $domains, fill: Color.background)
                         }
                         
-                        Button(action: save) {
-                            Text("Save visit")
-                                .font(.manropeBold(Font.body))
-                                .foregroundStyle(Color.surface)
-                                .frame(maxWidth: .infinity)
-                                .padding(Size.medium)
-                                .background {
-                                    RoundedRectangle(cornerRadius: Radius.tile)
-                                        .fill(Color.accent)
-                                }
-                        }
-                        .disabled(!canSave)
-                        .opacity(canSave ? 1 : 0.4)
+                        CustomButton("Save visit", action: save)
+                            .disabled(!canSave)
+                            .opacity(canSave ? 1 : 0.4)
                     }
                 }
                 .padding(Size.pagePadding)

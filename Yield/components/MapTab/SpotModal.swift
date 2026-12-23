@@ -141,29 +141,14 @@ struct SpotModal: View {
             }
         } footer: {
             HStack(spacing: Size.small) {
-                Button(action: onOpenSpot) {
-                    Text("Open spot")
-                        .font(.manropeBold(Font.body))
-                        .foregroundStyle(Color.surface)
-                        .frame(maxWidth: .infinity)
-                        .padding(Size.medium)
-                        .background {
-                            RoundedRectangle(cornerRadius: Radius.tile)
-                                .fill(Color.accent)
-                        }
-                }
-                
-                Button(action: onLog) {
-                    Text("Log")
-                        .font(.manropeBold(Font.body))
-                        .foregroundStyle(Color.surface)
-                        .frame(width: Size.logButtonWidth)
-                        .padding(Size.medium)
-                        .background {
-                            RoundedRectangle(cornerRadius: Radius.tile)
-                                .fill(Color.textPrimary)
-                        }
-                }
+                CustomButton("Open spot", action: onOpenSpot)
+
+                CustomButton(
+                    "Log",
+                    color: Color.textPrimary,
+                    action: onLog
+                )
+                .frame(width: Size.logButtonWidth + Size.medium * 2)
             }
         }
         .task(id: spot.id) {
@@ -184,29 +169,12 @@ struct LogChoiceModal: View {
                 .foregroundStyle(Color.textPrimary)
         } footer: {
             VStack(spacing: Size.small) {
-                Button(action: onFound) {
-                    Text("Found something")
-                        .font(.manropeBold(Font.body))
-                        .foregroundStyle(Color.surface)
-                        .frame(maxWidth: .infinity)
-                        .padding(Size.medium)
-                        .background {
-                            RoundedRectangle(cornerRadius: Radius.tile)
-                                .fill(Color.accent)
-                        }
-                }
-                
-                Button(action: onNothing) {
-                    Text("Checked, nothing")
-                        .font(.manropeBold(Font.body))
-                        .foregroundStyle(Color.surface)
-                        .frame(maxWidth: .infinity)
-                        .padding(Size.medium)
-                        .background {
-                            RoundedRectangle(cornerRadius: Radius.tile)
-                                .fill(Color.textPrimary)
-                        }
-                }
+                CustomButton("Found something", action: onFound)
+                CustomButton(
+                    "Checked, nothing",
+                    color: Color.textPrimary,
+                    action: onNothing
+                )
             }
         }
     }

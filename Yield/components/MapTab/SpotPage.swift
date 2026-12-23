@@ -226,17 +226,11 @@ struct SpotPage: View {
                             SpeciesReliabilityRow(row: row)
                         }
 
-                        if rows.count > visibleRows {
-                            Button {
-                                visibleRows += 5
-                            } label: {
-                                Text("Show more")
-                                    .font(.manropeBold(Font.bodySmall))
-                                    .foregroundStyle(Color.accent)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: Size.tapTarget)
-                            }
-                        }
+                        ShowMoreButtons(
+                            visible: $visibleRows,
+                            total: rows.count,
+                            step: 5
+                        )
                     }
                 }
                 
@@ -255,17 +249,11 @@ struct SpotPage: View {
                             )
                         }
 
-                        if days.count > visibleDays {
-                            Button {
-                                visibleDays += 10
-                            } label: {
-                                Text("Show more")
-                                    .font(.manropeBold(Font.bodySmall))
-                                    .foregroundStyle(Color.accent)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: Size.tapTarget)
-                            }
-                        }
+                        ShowMoreButtons(
+                            visible: $visibleDays,
+                            total: days.count,
+                            step: 10
+                        )
                     }
                 }
             }

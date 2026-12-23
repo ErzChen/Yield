@@ -184,14 +184,14 @@ struct PhotoView: View {
                 .foregroundStyle(Color.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            actionButton(isIdentifying ? "Identifying" : "Identify", fill: Color.accent, action: identify)
+            CustomButton(isIdentifying ? "Identifying" : "Identify", action: identify)
                 .disabled(isIdentifying)
                 .opacity(isIdentifying ? 0.4 : 1)
 
             HStack(spacing: Size.small) {
-                actionButton("Retake", fill: Color.textPrimary, action: retake)
+                CustomButton("Retake", color: Color.textPrimary, action: retake)
                 if remaining > 0 {
-                    actionButton("Add another", fill: Color.accent) {
+                    CustomButton("Add another") {
                         isReviewing = false
                     }
                 }
@@ -240,20 +240,6 @@ struct PhotoView: View {
                     .background(Circle().fill(Color.overlayStrong))
             }
             .offset(x: Size.small, y: -Size.small)
-        }
-    }
-
-    private func actionButton(_ title: String, fill: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.manropeBold(Font.body))
-                .foregroundStyle(Color.surface)
-                .frame(maxWidth: .infinity)
-                .padding(Size.medium)
-                .background {
-                    RoundedRectangle(cornerRadius: Radius.tile)
-                        .fill(Color.accent)
-                }
         }
     }
 

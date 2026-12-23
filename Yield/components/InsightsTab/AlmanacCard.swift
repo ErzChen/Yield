@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AlmanacCard: View {
     @Environment(SpotStore.self) private var store
-
+    
     private var preview: String {
         guard let next = outlook(finds: store.finds, checks: store.checks).first else {
             return "Your year in review, month by month"
@@ -41,7 +41,11 @@ struct AlmanacCard: View {
 
 struct AlmanacPage: View {
     @Environment(SpotStore.self) private var store
+    
     @State private var selectedYear = Calendar.current.component(.year, from: .now)
+    @State private var visibleUpcoming = 3
+    @State private var visibleSpecies = 3
+    @State private var visibleMissed = 3
 
     var body: some View {
         let years = loggedYears(finds: store.finds, checks: store.checks)
@@ -72,8 +76,8 @@ struct AlmanacPage: View {
                     .zIndex(1)
 
                     monthByMonth(review)
-                    speciesList("Species", review.species)
-                    speciesList(missedTitle(year), review.missed)
+                    speciesList("Species", review.species, $visibleSpecies)
+                    speciesList(missedTitle(year), review.missed, $visibleMissed)
                 }
             }
             .padding(.horizontal, Size.pagePadding)
@@ -111,7 +115,9 @@ struct AlmanacPage: View {
                 detail("Nothing from your past visits falls in the next two months")
             }
 
-            ForEach(items) { item in
+            ForEach(items.prefix(visibleUpcoming)) {
+                item in
+                
                 if let spot = store.spots.first(where: { $0.id == item.spotId }) {
                     NavigationLink {
                         SpotPage(spot: spot)
@@ -120,10 +126,19 @@ struct AlmanacPage: View {
                     }
                 }
             }
+            
+            ShowMoreButtons(
+                visible: $visibleUpcoming,
+                total: items.count,
+                step: 3
+            )
         }
     }
 
-    private func outlookRow(_ item: Outlook, _ spotName: String) -> some View {
+    private func outlookRow(
+        _ item: Outlook,
+        _ spotName: String
+    ) -> some View {
         let timing = item.daysUntil == 0
             ? "Check now"
             : "In \(item.daysUntil) \(item.daysUntil == 1 ? "day" : "days")"
@@ -173,13 +188,22 @@ struct AlmanacPage: View {
     }
 
     @ViewBuilder
-    private func speciesList(_ title: String, _ items: [SpeciesYear]) -> some View {
+    private func speciesList(
+        _ title: String,
+        _ items: [SpeciesYear],
+        _ visible: Binding<Int>
+    ) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: Size.small) {
                 heading(title)
-                ForEach(items) { item in
+                ForEach(items.prefix(visible.wrappedValue)) { item in
                     speciesRow(item)
                 }
+                ShowMoreButtons(
+                    visible: visible,
+                    total: items.count,
+                    step: 3
+                )
             }
         }
     }

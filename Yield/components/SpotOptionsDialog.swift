@@ -103,15 +103,8 @@ struct SpotOptionsDialog: View {
     }
 
     private func cancelButton(_ close: PopupClose) -> some View {
-        Button {
+        CustomButton("Cancel", isOutlined: true) {
             close()
-        } label: {
-            Text("Cancel")
-                .font(.manropeBold(Font.body))
-                .foregroundStyle(Color.textPrimary)
-                .frame(maxWidth: .infinity)
-                .padding(Size.medium)
-                .bordered(.background, Radius.tile)
         }
     }
 }

@@ -46,7 +46,7 @@ struct AddToSpotPage: View {
                     Text("Nearby spots")
                         .font(.besleyMedium(Font.heading))
                         .foregroundStyle(Color.textPrimary)
-                    ForEach(sortedSpots) {
+                    ForEach(sortedSpots.prefix(3)) {
                         spot in
                         
                         Button {

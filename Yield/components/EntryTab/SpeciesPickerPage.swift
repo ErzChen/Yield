@@ -23,7 +23,7 @@ struct SpeciesPickerPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Size.medium) {
             header
-            searchBar
+            SearchBar(prompt: "Search species", text: $query)
             ScrollView {
                 VStack(spacing: Size.small) {
                     ForEach(results) {
@@ -71,32 +71,5 @@ struct SpeciesPickerPage: View {
                 .foregroundStyle(Color.textPrimary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var searchBar: some View {
-        HStack(spacing: Size.small) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: Size.iconInline))
-                .foregroundStyle(Color.textSecondary)
-            
-            TextField("Search species", text: $query)
-                .font(.manropeRegular(Font.body))
-                .foregroundStyle(Color.textPrimary)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: Size.iconInline))
-                        .foregroundStyle(Color.textSecondary)
-                }
-            }
-        }
-        .padding(Size.medium)
-        .bordered(.surface, Radius.tile)
     }
 }

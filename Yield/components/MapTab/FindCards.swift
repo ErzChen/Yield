@@ -37,15 +37,8 @@ struct FindAlert: View {
                 .foregroundStyle(Color.textPrimary)
             FindSummary(find: find)
             HStack(spacing: Size.small) {
-                Button {
+                CustomButton("Cancel", isOutlined: true) {
                     close(then: onCancel)
-                } label: {
-                    Text("Cancel")
-                        .font(.manropeBold(Font.body))
-                        .foregroundStyle(Color.textPrimary)
-                        .frame(maxWidth: .infinity)
-                        .padding(Size.medium)
-                        .bordered(.background, Radius.tile)
                 }
                 CustomButton("Add find") {
                     close(then: onAdd)

@@ -29,7 +29,10 @@ struct LibraryTab: View {
     var body: some View {
         NavigationStack {
             VStack() {
-                searchBar
+                SearchBar(
+                    prompt: "Search \(selectedDomain?.title.lowercased() ?? "species")",
+                    text: $query
+                )
                 ScrollView {
                     VStack(spacing: Size.medium) {
                         // Opening page content
@@ -132,37 +135,5 @@ struct LibraryTab: View {
         }
         results = page
         reachedEnd = page.count < pageSize
-    }
-    
-    private var searchBar: some View {
-        HStack(spacing: Size.small) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: Size.iconInline))
-                .foregroundStyle(Color.textSecondary)
-            
-            TextField(
-                "",
-                text: $query,
-                prompt: Text("Search \(selectedDomain?.title.lowercased() ?? "species")")
-                    .foregroundStyle(Color.textSecondary)
-            )
-            .font(.manropeRegular(Font.body))
-            .foregroundStyle(Color.textPrimary)
-            .submitLabel(.search)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: Size.iconInline))
-                        .foregroundStyle(Color.textSecondary)
-                }
-            }
-        }
-        .padding(Size.medium)
-        .bordered(.surface, Radius.tile)
     }
 }

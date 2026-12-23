@@ -91,22 +91,12 @@ struct TeachSpotPage: View {
         .navigationBarBackButtonHidden(true)
         .safeAreaInset(edge: .bottom) {
             if let onSave {
-                Button(action: onSave) {
-                    Text("Pin spot")
-                        .font(.manropeBold(Font.body))
-                        .foregroundStyle(Color.surface)
-                        .frame(maxWidth: .infinity)
-                        .padding(Size.medium)
-                        .background {
-                            RoundedRectangle(cornerRadius: Radius.tile)
-                                .fill(Color.accent)
-                        }
-                }
-                .disabled(isSaving)
-                .opacity(isSaving ? 0.4 : 1)
-                .padding(.horizontal, Size.pagePadding)
-                .padding(.bottom, Size.pagePadding)
-                .background(Color.background)
+                CustomButton("Pin spot", action: onSave)
+                    .disabled(isSaving)
+                    .opacity(isSaving ? 0.4 : 1)
+                    .padding(.horizontal, Size.pagePadding)
+                    .padding(.bottom, Size.pagePadding)
+                    .background(Color.background)
             }
         }
         .navigationDestination(item: $openedSpecies) {

@@ -276,26 +276,8 @@ struct MapTab: View {
         let matches = store.spots.filter { $0.name.localizedCaseInsensitiveContains(text) }
 
         return VStack(spacing: Size.small) {
-            HStack(spacing: Size.small) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(Color.textSecondary)
-                TextField("Search spots", text: $query)
-                    .font(.manropeRegular(Font.body))
-                    .foregroundStyle(Color.textPrimary)
-                    .focused($isSearchFocused)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                if !query.isEmpty {
-                    Button {
-                        query = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                }
-            }
-            .padding(Size.medium)
-            .bordered(.surface, Radius.tile)
+            SearchBar(prompt: "Search spots", text: $query)
+                .focused($isSearchFocused)
 
             if !text.isEmpty {
                 VStack(spacing: Size.small) {

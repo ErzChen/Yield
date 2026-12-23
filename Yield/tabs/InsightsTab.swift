@@ -3,6 +3,8 @@ import SwiftUI
 struct InsightsTab: View {
     @Environment(SpotStore.self) private var store
     
+    @State private var visibleSpots = 3
+    
     var body: some View {
         let rankedSpots = store.spots.sorted {
             first, second in
@@ -28,7 +30,7 @@ struct InsightsTab: View {
                             Text("Best spots")
                                 .font(.besleyMedium(Font.heading))
                                 .foregroundStyle(Color.textPrimary)
-                            ForEach(rankedSpots) {
+                            ForEach(rankedSpots.prefix(visibleSpots)) {
                                 spot in
 
                                 NavigationLink {
@@ -37,6 +39,11 @@ struct InsightsTab: View {
                                     SpotsRow(spot: spot)
                                 }
                             }
+                            ShowMoreButtons(
+                                visible: $visibleSpots,
+                                total: rankedSpots.count,
+                                step: 3
+                            )
                         }
                         .cardStyle()
 
