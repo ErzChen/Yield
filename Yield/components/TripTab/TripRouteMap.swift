@@ -1,10 +1,16 @@
-
 import SwiftUI
 import MapKit
+
+struct TripPin: Identifiable {
+    let id: Int64
+    let coordinate: CLLocationCoordinate2D
+    let reachedAt: Double
+}
 
 struct TripRouteMap: UIViewRepresentable {
     let route: [CLLocationCoordinate2D]
     let progress: Double
+    var pins: [TripPin] = []
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -53,12 +59,87 @@ struct TripRouteMap: UIViewRepresentable {
         }
 
         coordinator.renderer?.progress = progress
+        coordinator.updatePins(pins, on: map)
     }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var route: [CLLocationCoordinate2D] = []
         var progress = 0.0
         var renderer: ProgressPolylineRenderer?
+
+        private var shown: [Int64: MKPointAnnotation] = [:]
+
+        func updatePins(_ pins: [TripPin], on map: MKMapView) {
+            for pin in pins {
+                let isReached = progress > 0 && progress >= pin.reachedAt
+
+                if isReached && shown[pin.id] == nil {
+                    let annotation = MKPointAnnotation()
+                    annotation.coordinate = pin.coordinate
+                    shown[pin.id] = annotation
+                    map.addAnnotation(annotation)
+
+                    if route.count < 2 && shown.count == 1 {
+                        map.setRegion(MKCoordinateRegion(
+                            center: pin.coordinate,
+                            latitudinalMeters: 200,
+                            longitudinalMeters: 200
+                        ), animated: false)
+                    }
+                } else if !isReached, let annotation = shown.removeValue(forKey: pin.id) {
+                    map.removeAnnotation(annotation)
+                }
+            }
+        }
+
+        func mapView(
+            _ mapView: MKMapView,
+            viewFor annotation: MKAnnotation
+        ) -> MKAnnotationView? {
+            guard annotation is MKPointAnnotation else {
+                return nil
+            }
+            let view = MKAnnotationView(
+                annotation: annotation,
+                reuseIdentifier: nil
+            )
+            view.frame = CGRect(x: 0, y: 0, width: 32, height: 32)
+            view.displayPriority = .required
+
+            let config = UIImage.SymbolConfiguration(pointSize: Size.iconInline)
+            let circle = UIImageView(image: UIImage(
+                systemName: "mappin",
+                withConfiguration: config
+            ))
+            circle.frame = view.bounds
+            circle.contentMode = .center
+            circle.tintColor = UIColor(Color.surface)
+            circle.backgroundColor = UIColor(Color.accent)
+            circle.layer.cornerRadius = view.bounds.width / 2
+            circle.layer.borderWidth = 2
+            circle.layer.borderColor = UIColor(Color.surface)
+                .resolvedColor(with: mapView.traitCollection)
+                .cgColor
+            view.addSubview(circle)
+            return view
+        }
+
+        func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
+            guard !UIAccessibility.isReduceMotionEnabled else {
+                return
+            }
+            for view in views {
+                view.transform = CGAffineTransform(scaleX: 0.1, y: 0.1)
+                UIView.animate(
+                    withDuration: 0.5,
+                    delay: 0,
+                    usingSpringWithDamping: 0.5,
+                    initialSpringVelocity: 0
+                ) {
+                    view.transform = .identity
+                }
+            }
+        }
 
         func matches(_ other: [CLLocationCoordinate2D]) -> Bool {
             guard route.count == other.count else {

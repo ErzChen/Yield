@@ -49,6 +49,9 @@ struct DayDots: View {
 }
 
 struct ScoreRing: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isDrawn = false
+
     let score: Double?
     var range: (low: Double, high: Double)? = nil
 
@@ -63,19 +66,34 @@ struct ScoreRing: View {
                     )
                     .rotationEffect(.degrees(-90))
                     .padding(2)
+                    .opacity(isDrawn ? 1 : 0)
+                    .animation(
+                        reduceMotion ? nil : Motion.fade.delay(0.9),
+                        value: isDrawn
+                    )
             }
 
             Circle()
                 .stroke(Color.border, lineWidth: 4)
                 .padding(Size.ringInset)
 
-            if let score {
-                Circle()
-                    .trim(from: 0, to: score)
-                    .stroke(Color.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(Size.ringInset)
-            }
+            Circle()
+                .trim(from: 0, to: isDrawn ? score ?? 0 : 0)
+                .stroke(
+                    Color.accent,
+                    style: StrokeStyle(lineWidth: 4, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .padding(Size.ringInset)
+                .opacity(score == nil ? 0 : 1)
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: 0.7).delay(0.2),
+                    value: isDrawn
+                )
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: 0.7),
+                    value: score
+                )
 
             Text(score.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
                 .font(.manropeBold(Font.caption))
@@ -83,6 +101,11 @@ struct ScoreRing: View {
                 .foregroundStyle(score == nil ? Color.textSecondary : Color.textPrimary)
         }
         .frame(width: Size.ringSize, height: Size.ringSize)
+        .geometryGroup()
+        .task {
+            try? await Task.sleep(for: .milliseconds(100))
+            isDrawn = true
+        }
     }
 }
 

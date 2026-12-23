@@ -29,6 +29,12 @@ struct SoundView: View {
     @State private var addingSpecies: SpeciesSummary?
     @State private var isImporting = false
     @State private var isPickingVideo = false
+    @State private var showsResults = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isSettling: Bool {
+        !listener.matches.isEmpty && !showsResults
+    }
     
     private var hint: String {
         if listener.isListening {
@@ -42,11 +48,21 @@ struct SoundView: View {
     
     var body: some View {
         VStack(spacing: Size.large) {
-            if listener.matches.isEmpty {
-                listeningCard
-            } else {
-                results
+            ZStack {
+                if showsResults && !listener.matches.isEmpty {
+                    results
+                        .transition(
+                            reduceMotion
+                                ? .opacity
+                                : .move(edge: .bottom).combined(with: .opacity)
+                        )
+                } else {
+                    listeningCard
+                        .transition(.opacity)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
 
             controls
         }
@@ -59,6 +75,9 @@ struct SoundView: View {
         }
         .onDisappear {
             listener.stop()
+        }
+        .onChange(of: listener.status) {
+            reveal()
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audio]) {
             result in
@@ -90,6 +109,25 @@ struct SoundView: View {
         }
     }
     
+    private func reveal() {
+        guard !listener.matches.isEmpty else {
+            showsResults = false
+            return
+        }
+        guard !showsResults else {
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 500))
+            guard !listener.matches.isEmpty else {
+                return
+            }
+            withAnimation(Motion.panel) {
+                showsResults = true
+            }
+        }
+    }
+
     private var listeningCard: some View {
         VStack(spacing: Size.large) {
             waveform
@@ -110,11 +148,11 @@ struct SoundView: View {
             count: max(50 - listener.levels.count, 0)
         ) + listener.levels
 
-        return HStack(spacing: 3) {
+        return HStack(spacing: isSettling ? 0 : 3) {
             ForEach(bars.indices, id: \.self) {
                 index in
                 
-                let level = CGFloat(bars[index])
+                let level = isSettling ? 0 : CGFloat(bars[index])
                 Capsule()
                     .fill(Color.accent)
                     .frame(height: max(4, level * level * Size.emptyGraphic))
@@ -122,6 +160,10 @@ struct SoundView: View {
         }
         .frame(height: Size.emptyGraphic)
         .animation(.linear(duration: 0.05), value: listener.levels)
+        .animation(
+            reduceMotion ? nil : .easeInOut(duration: 0.4),
+            value: isSettling
+        )
     }
 
     private var results: some View {

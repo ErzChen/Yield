@@ -78,6 +78,7 @@ let sampleVisits: [SampleVisit] = [
     v(2026, 9, 5, "fungi"),
 
     v(2025, 1, 18, "animal", (hare, 1)),
+    v(2025, 12, 23, "animal", (hare, 2)),
     v(2026, 1, 24, "animal"),
     v(2026, 2, 7, "animal", (hare, 2)),
 

@@ -31,6 +31,7 @@ struct TodayTab: View {
                         }
                     }
                     
+                    LastYearNudge()
                     NearbySpotsCard()
                     LikelyWeekly()
                     LikelyRankingCard()

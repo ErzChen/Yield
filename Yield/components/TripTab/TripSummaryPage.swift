@@ -20,6 +20,7 @@ struct TripSummaryPage: View {
 
     @State private var points: [TripPoint] = []
     @State private var logs: [TripLog] = []
+    @State private var pins: [TripPin] = []
     @State private var animationStart = Date.distantFuture
     @State private var isFinished = false
     @State private var run = 0
@@ -95,7 +96,8 @@ struct TripSummaryPage: View {
         return VStack(spacing: Size.large) {
             TripRouteMap(
                 route: route,
-                progress: total > 0 ? soFar / total : 0
+                progress: total > 0 ? soFar / total : progress,
+                pins: pins
             )
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))
 
@@ -131,5 +133,34 @@ struct TripSummaryPage: View {
         }
         points = (try? await UserDatabase.shared.fetchTripPoints(tripId: id)) ?? []
         logs = (try? await UserDatabase.shared.fetchTripLogs(tripId: id)) ?? []
+        pins = makePins()
+    }
+
+    private func makePins() -> [TripPin] {
+        let path = route.map { MKMapPoint($0) }
+
+        var travelled: [Double] = path.isEmpty ? [] : [0]
+        for (a, b) in zip(path, path.dropFirst()) {
+            travelled.append((travelled.last ?? 0) + a.distance(to: b))
+        }
+        let total = travelled.last ?? 0
+
+        let ids = store.spotIds(
+            createdFrom: trip.startedAt,
+            to: trip.endedAt ?? trip.startedAt
+        ).union(logs.map(\.spotId))
+
+        return store.spots.compactMap { spot -> TripPin? in
+            guard let id = spot.id, ids.contains(id) else {
+                return nil
+            }
+            let here = MKMapPoint(spot.coordinate)
+            let closest = path.indices.min {
+                path[$0].distance(to: here) < path[$1].distance(to: here)
+            }
+            let reachedAt = closest.map { total > 0 ? travelled[$0] / total : 0 } ?? 0
+
+            return TripPin(id: id, coordinate: spot.coordinate, reachedAt: reachedAt)
+        }
     }
 }

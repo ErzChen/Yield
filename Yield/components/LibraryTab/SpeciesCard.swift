@@ -407,6 +407,7 @@ struct SpeciesDetailView: View {
                 Text(lookalike.displayName)
                     .font(.besleyMedium(Font.body))
                     .foregroundStyle(Color.textPrimary)
+                    .multilineTextAlignment(.leading)
                     .lineHeight(.normal)
                 Text(lookalike.displaySciName)
                     .font(.manropeRegular(Font.label))
