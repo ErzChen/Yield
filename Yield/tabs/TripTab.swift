@@ -12,6 +12,7 @@ struct TripTab: View {
     @State private var isConfirmingEnd = false
     @State private var isFollowing = true
     
+    @Binding var action: TripAction?
     let onCamera: () -> Void
     let onPin: () -> Void
 
@@ -91,6 +92,8 @@ struct TripTab: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: action, initial: true) { perform() }
+            .onChange(of: store.isLoaded) { perform() }
             .navigationDestination(item: $finishedTrip) {
                 trip in
 
@@ -199,6 +202,20 @@ struct TripTab: View {
     }
     
     // MARK: Helpers
+    
+    private func perform() {
+        guard store.isLoaded, let next = action else {
+            return
+        }
+        action = nil
+
+        switch next {
+        case .start where store.activeTrip == nil: start()
+        case .log where store.activeTrip != nil: isPickingSpot = true
+        case .end where store.activeTrip != nil: isConfirmingEnd = true
+        default: break
+        }
+    }
     
     private func start() {
         Task {

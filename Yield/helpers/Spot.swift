@@ -81,13 +81,14 @@ struct DayEntry: Identifiable {
 
 // MARK: Setup
 @Observable final class SpotStore {
-    var spots: [Spot] = []
+    var spots: [Spot] = [] { didSet { syncLiveActivity() } }
     var finds: [Find] = []
     var checks: [Checked] = []
-    var activeTrip: Trip?
-    var tripPoints: [TripPoint] = []
-    var tripLogs: [TripLog] = []
+    var activeTrip: Trip? = nil { didSet { syncLiveActivity() } }
+    var tripPoints: [TripPoint] = [] { didSet { syncLiveActivity() } }
+    var tripLogs: [TripLog] = [] { didSet { syncLiveActivity() } }
     var phenology: [Int64: [Int: [Int: Double]]] = [:]
+    var isLoaded = false  { didSet { syncLiveActivity() } }
     let shared = UserDatabase.shared
 
     func load() async {
@@ -100,6 +101,7 @@ struct DayEntry: Identifiable {
             tripLogs = (try? await shared.fetchTripLogs(tripId: id)) ?? []
         }
         activeTrip = trip
+        isLoaded = true
     }
 }
 
@@ -334,8 +336,8 @@ extension SpotStore {
 
 // MARK: Trips
 extension SpotStore {
-    static let maxTripLength: TimeInterval = 12 * 60 * 60
-    static let maxIdle: TimeInterval = 4 * 60 * 60
+    static let maxTripLength: TimeInterval = 8 * 60 * 60
+    static let maxIdle: TimeInterval = 2 * 60 * 60
 
     func abandonedTripEnd(now: Date = .now) -> Date? {
         guard let trip = activeTrip else {

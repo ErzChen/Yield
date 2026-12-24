@@ -6,29 +6,35 @@ struct YieldApp: App {
     @State private var store = SpotStore()
     @State private var banners = BannerCenter()
     @State private var isShowingSplash = true
+    @State private var widgetAction: TripAction?
     
     var body: some Scene {
         WindowGroup {
-            if isShowingSplash {
-                SplashScreen()
-                    .onAppear {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            withAnimation {
-                                isShowingSplash = false
+            Group {
+                if isShowingSplash {
+                    SplashScreen()
+                        .onAppear {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                withAnimation {
+                                    isShowingSplash = false
+                                }
                             }
                         }
-                    }
-            } else {
-                RootView()
-                    .environment(location)
-                    .environment(store)
-                    .environment(banners)
+                } else {
+                    RootView(widgetAction: $widgetAction)
+                        .environment(location)
+                        .environment(store)
+                        .environment(banners)
+                }
             }
+            .onOpenURL { widgetAction = TripAction(url: $0) }
         }
     }
 }
 
 struct RootView: View {
+    @Binding var widgetAction: TripAction?
+
     @AppStorage("fieldMode") private var fieldMode = false
     @AppStorage("fieldModeOnTrips") private var fieldModeOnTrips = true
     @AppStorage("appearance") private var appearance: Appearance = .auto
@@ -43,6 +49,22 @@ struct RootView: View {
     
     var isFieldMode: Bool {
         return store.activeTrip != nil && fieldModeOnTrips || fieldMode
+    }
+
+    private func route(_ action: TripAction?) {
+        switch action {
+        case .camera:
+            currentTab = "Identify"
+        case .pin:
+            pinRequested = true
+            currentTab = "Map"
+        case .open, .start, .log, .end:
+            currentTab = "Trip"
+            return 
+        case nil:
+            return
+        }
+        widgetAction = nil
     }
 
     var body: some View {
@@ -60,6 +82,7 @@ struct RootView: View {
                 )
                 case "Identify": IdentifyTab()
                 case "Trip": TripTab(
+                    action: $widgetAction,
                     onCamera: { currentTab = "Identify" },
                     onPin: {
                         pinRequested = true
@@ -100,6 +123,25 @@ struct RootView: View {
         .onChange(of: store.activeTrip?.id) {
             location.setRecording(store.activeTrip != nil)
         }
+        .task {
+            location.onLocation = { point in
+                Task { await store.addPoint(point) }
+            }
+            location.start()
+            if !store.isLoaded {
+                await store.load()
+            }
+        }
+        .task(id: store.isLoaded && location.coordinate != nil) {
+            #if DEBUG
+            if Debug.loadSampleData, store.isLoaded, let coordinate = location.coordinate {
+                await addSampleData(to: store, at: coordinate)
+            }
+            #endif
+        }
+        .onChange(of: widgetAction, initial: true) {
+            route(widgetAction)
+        }
         .animation(Motion.panel, value: banners.current?.id)
         .background(Color.background)
         .environment(\.isFieldMode, isFieldMode)
@@ -113,18 +155,11 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
-        .task {
-            #if DEBUG
-            if Debug.loadSampleData, let coordinate = location.coordinate {
-                Task { await addSampleData(to: store, at: coordinate) }
-            }
-            #endif
-        }
     }
 }
 
 #Preview {
-    RootView()
+    RootView(widgetAction: .constant(nil))
         .environment(LocationManager())
         .environment(SpotStore())
         .environment(BannerCenter())

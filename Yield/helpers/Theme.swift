@@ -72,6 +72,8 @@ extension Color {
     )
     static let gridLine: Color = textPrimary.opacity(0.15)
     static let gridLineStrong: Color = textPrimary.opacity(0.38)
+    static let islandAccent: Color = Palette.Dark.lightGreen
+    static let activityBackground: Color = Palette.Dark.black
 
     // Tiers
     static let abundant = Color(
@@ -255,6 +257,10 @@ enum Size {
     static let photoThumb: CGFloat = 64
     static let compareImage: CGFloat = 220
     static let emptyGraphic: CGFloat = 120
+    
+    // Live Activity
+    static let activityButton: CGFloat = 36
+    static let islandTimerWidth: CGFloat = 56
 }
 
 enum Motion {

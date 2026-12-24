@@ -245,6 +245,12 @@ struct MapTab: View {
                 startPending()
             }
         }
+        .onChange(of: startsPinning) {
+            if startsPinning && showsSpots {
+                onPinStarted()
+                startPending()
+            }
+        }
         .onChange(of: store.spots) {
             if let selected = selectedSpot {
                 selectedSpot = store.spots.first { $0.id == selected.id }
