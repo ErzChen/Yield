@@ -223,7 +223,7 @@ final class SoundListener {
             return
         }
         
-        if probs[best] < 0.3 {
+        if probs[best] < IDSettings.cutoff {
             status = wasRecording ? "Not sure. Try moving closer" : "Not sure about this one"
             return
         }

@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct DomainSection: View {
+    @Environment(SpotStore.self) private var store
+    @Environment(LocationManager.self) private var location
+
+    @State private var totals: [String: Int] = [:]
+    @State private var inSeason: [String: Int] = [:]
+    
     let onClick: (_ domain: Domain) -> Void
     
     var body: some View {
@@ -20,6 +26,15 @@ struct DomainSection: View {
                 domain in
                 
                 domainCard(domain)
+            }
+        }
+        .task(id: location.coordinate.map { cellId($0) } ?? "none") {
+            totals = await SpeciesDatabase.shared.speciesCounts()
+
+            if let coordinate = location.coordinate {
+                let likely = await SpeciesDatabase.shared.fetchLikely(coordinate)
+                inSeason = Dictionary(grouping: likely, by: \.species.domain)
+                    .mapValues(\.count)
             }
         }
         
@@ -54,11 +69,13 @@ struct DomainSection: View {
                     VStack(alignment: .leading) {
                         Text(domain.title)
                             .font(.besleyBold(Font.title))
-                        HStack(spacing: Size.extraSmall) {
-                            Text("Browse")
+                        if let count = inSeason[domain.id] {
+                            Text("\(count) in season")
                                 .font(.manropeBold(Font.label))
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: Font.label, weight: .bold))
+                        }
+                        if let total = totals[domain.id] {
+                            Text(countLine(total, domain.id))
+                                .font(.manropeRegular(Font.label))
                         }
                     }
                     .foregroundStyle(Color.onImage)
@@ -66,5 +83,11 @@ struct DomainSection: View {
                 }
                 .bordered(.clear, Radius.card)
         }
+    }
+    
+    private func countLine(_ total: Int, _ domainId: String) -> String {
+        let logged = Set(store.finds.filter { $0.speciesDomain == domainId }.map(\.speciesId)).count
+        let species = "\(total.formatted()) species"
+        return logged > 0 ? "\(species), \(logged) logged" : species
     }
 }

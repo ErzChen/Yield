@@ -208,7 +208,7 @@ struct SpotPage: View {
                                 .font(.besleyMedium(Font.heading))
                                 .foregroundStyle(Color.textPrimary)
                             InfoButton("Reliability cards") {
-                                InfoEntry("Score", "How often this species turns up on a day you look for it.") {
+                                InfoEntry("Score", "How often this species turns up on a day you look for it. Recent visits count more.") {
                                     ScoreRing(score: 0.8)
                                 }
                                 InfoEntry("Uncertainty Arc", "The range of what the spot's actual score could be in. It narrows as you log more visits.") {

@@ -44,7 +44,7 @@ struct RootView: View {
     @Environment(SpotStore.self) private var store
     @Environment(BannerCenter.self) private var banners
     
-    @State private var currentTab = "Entry"
+    @State private var currentTab = "Today"
     @State private var isKeyboardVisible = false
     @State private var pinRequested = false
     

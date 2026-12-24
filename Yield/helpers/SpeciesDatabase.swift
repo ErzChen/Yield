@@ -145,6 +145,7 @@ nonisolated struct LikelySpecies: Identifiable {
     let species: SpeciesSummary
     let phenology: Double
     let score: Double
+    var years = 0
 
     var id: Int { species.id }
 
@@ -580,6 +581,30 @@ extension SpeciesDatabase {
             }
         }
         return best
+    }
+    
+    func speciesCounts() async -> [String: Int] {
+        guard let queue else {
+            return [:]
+        }
+        do {
+            return try await queue.read { db in
+                let rows = try Row.fetchAll(db, sql: """
+                    SELECT domain, COUNT(*) AS total
+                    FROM species
+                    GROUP BY domain
+                """)
+                var counts: [String: Int] = [:]
+                for row in rows {
+                    let domain: String = row["domain"]
+                    counts[domain] = row["total"]
+                }
+                return counts
+            }
+        } catch {
+            print("Count error:", error)
+            return [:]
+        }
     }
 }
 

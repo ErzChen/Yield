@@ -13,7 +13,8 @@ extension SpotStore {
         var state = TripAttributes.ContentState(
             meters: 0,
             spots: 0,
-            finds: 0
+            finds: 0,
+            units: Units.current
         )
 
         if let trip {

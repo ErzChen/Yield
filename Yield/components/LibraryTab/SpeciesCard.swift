@@ -100,12 +100,14 @@ struct SpeciesDetailView: View {
     let species: SpeciesSummary
     
     private var rangeNote: String {
+        let miles = Units.current.usesMiles
+        let factor = miles ? 0.621 : 1.0
+        let low = Int((Double(season.radius * 50) * factor).rounded())
+        let high = Int((Double(season.radius * 50 + 50) * factor).rounded())
+
         var note = season.radius == 0
             ? "Based on sightings in your area"
-            : "Based on sightings within roughly \(season.radius * 50)–\(season.radius * 50 + 50) km"
-        if season.totalObs < 10 {
-            note += " (only \(season.totalObs) so far)"
-        }
+            : "Based on sightings within roughly \(low)–\(high) \(miles ? "mi" : "km")"
         return note
     }
 

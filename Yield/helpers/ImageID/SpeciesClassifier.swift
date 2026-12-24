@@ -21,10 +21,8 @@ enum ClassifierError: Error {
 
 actor SpeciesClassifier {
     static let shared = SpeciesClassifier()
-    static let minimumConfidence: Float = 0.3
 
     private let otherLabel = "other"
-    private let resultCount = 3
     private var model: VNCoreMLModel?
 
     func identify(
@@ -112,14 +110,16 @@ actor SpeciesClassifier {
         guard
             let top = ranked.first,
             top.key != otherLabel,
-            top.value >= Self.minimumConfidence
+            top.value >= IDSettings.cutoff
         else {
             return []
         }
 
         var matches: [SpeciesMatch] = []
+        let limit = IDSettings.isStrict ? 1 : 3
+        
         for (label, confidence) in ranked {
-            guard matches.count < resultCount else {
+            guard matches.count < limit else {
                 break
             }
             guard

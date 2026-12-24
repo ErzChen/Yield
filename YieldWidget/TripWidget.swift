@@ -83,8 +83,7 @@ struct TripDetails: View {
     let state: TripAttributes.ContentState
 
     private var distance: String {
-        Measurement(value: state.meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
+        state.units.distance(state.meters)
     }
 
     var body: some View {

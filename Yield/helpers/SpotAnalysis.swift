@@ -4,6 +4,7 @@ import CoreLocation
 // MARK: Spots
 struct Reliability {
     static let minimumDays = 3
+    static let halfLifeYears = 3.0
     
     let found: Int
     let total: Int
@@ -102,6 +103,12 @@ func wilsonInterval(
     return (max(0, center - margin), min (1, center + margin))
 }
 
+func recencyWeight(_ day: Date, today: Date = .now) -> Double {
+    let secondsPerYear = 365.25 * 24 * 60 * 60
+    let age = max(today.timeIntervalSince(day) / secondsPerYear, 0)
+    return pow(0.5, age / Reliability.halfLifeYears)
+}
+
 func reliability(
     speciesId: Int,
     domain: String,
@@ -120,23 +127,30 @@ func reliability(
     var foundWeight = 0.0, totalWeight = 0.0
 
     for day in lookedDays {
+        let recency = recencyWeight(day)
+
         if foundDays.contains(day) {
-            found += 1; total += 1
-            foundWeight += 1; totalWeight += 1
+            found += 1
+            total += 1
+            foundWeight += recency
+            totalWeight += recency
             continue
         }
 
-        var weight = 1.0
+        var seasonal = 1.0
         if let phenology {
-            weight = phenology[currentWeek(day)] ?? 0
+            seasonal = phenology[currentWeek(day)] ?? 0
         } else if let window, window.years >= 2 {
             let d = dayOfYear(day)
-            weight = (d >= window.start - windowMargin && d <= window.end + windowMargin) ? 1 : 0
+            seasonal = (d >= window.start - windowMargin && d <= window.end + windowMargin) ? 1 : 0
         }
-        if weight < minPhenology { continue }
+
+        if seasonal < minPhenology {
+            continue
+        }
 
         total += 1
-        totalWeight += weight
+        totalWeight += seasonal * recency
     }
 
     return Reliability(found: found, total: total,
