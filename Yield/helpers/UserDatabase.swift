@@ -314,3 +314,40 @@ extension UserDatabase {
         }
     }
 }
+
+// MARK: Backup
+extension UserDatabase {
+    func makeBackup() async throws -> BackupData {
+        try await queue.read {
+            db in
+            
+            let trips = try Trip.filter(Column("ended_at") != nil).fetchAll(db)
+            let tripIds = Set(trips.compactMap(\.id))
+
+            return BackupData(
+                spots: try Spot.fetchAll(db),
+                finds: try Find.fetchAll(db),
+                checks: try Checked.fetchAll(db),
+                trips: trips,
+                tripPoints: try TripPoint.fetchAll(db).filter { tripIds.contains($0.tripId) },
+                tripLogs: try TripLog.fetchAll(db).filter { tripIds.contains($0.tripId) }
+            )
+        }
+    }
+    
+    func restore(_ backup: BackupData) async throws {
+        try await queue.write {
+            db in
+            
+            _ = try Spot.deleteAll(db)
+            _ = try Trip.deleteAll(db)
+
+            for var spot in backup.spots { try spot.insert(db) }
+            for var trip in backup.trips { try trip.insert(db) }
+            for var find in backup.finds { try find.insert(db) }
+            for var check in backup.checks { try check.insert(db) }
+            for var point in backup.tripPoints { try point.insert(db) }
+            for var log in backup.tripLogs { try log.insert(db) }
+        }
+    }
+}

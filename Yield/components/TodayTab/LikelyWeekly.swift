@@ -83,6 +83,9 @@ struct LikelyWeekly: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: location.coordinate.map { cellId($0) } ?? "none") {
+            await load()
+        }
         .task(id: "\(store.finds.count)-\(location.coordinate.map { cellId($0) } ?? "none")") {
             await loadHistory()
         }
@@ -103,8 +106,8 @@ struct LikelyWeekly: View {
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                 Text(item.years > 0
-                     ? "\(domain) - Found nearby in \(item.years) \(item.years == 1 ? "year" : "years")"
-                     : "\(domain) - \(item.timing)"
+                     ? "Found nearby in \(item.years) \(item.years == 1 ? "year" : "years")"
+                     : "\(item.timing)"
                 )
                 .font(.manropeRegular(Font.label))
                 .foregroundStyle(Color.textSecondary)

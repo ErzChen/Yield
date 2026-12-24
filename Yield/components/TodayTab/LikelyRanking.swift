@@ -42,18 +42,24 @@ struct LikelyRankingPage: View {
                     Text("Expect in \(Date.now.formatted(.dateTime.month(.wide)))")
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
-                    note("Based on sightings in your area at this time of year")
+                    Text("Based on sightings in your area at this time of year")
+                        .font(.manropeRegular(Font.bodySmall))
+                        .foregroundStyle(Color.textSecondary)
                 }
 
                 DomainPicker(selection: $selectedDomain)
 
                 if location.coordinate == nil {
-                    note("Waiting for your location")
+                    Text("Waiting for your location")
+                        .font(.manropeRegular(Font.bodySmall))
+                        .foregroundStyle(Color.textSecondary)
                 } else if isLoading {
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: Size.chart)
                 } else if items.isEmpty {
-                    note("Not enough sightings near you for this month")
+                    Text("Not enough sightings near you for this month")
+                        .font(.manropeRegular(Font.bodySmall))
+                        .foregroundStyle(Color.textSecondary)
                 } else if let domain = selectedDomain {
                     section(domain, limit: visible)
                     ShowMoreButtons(
@@ -88,12 +94,6 @@ struct LikelyRankingPage: View {
     }
 
     // MARK: Content
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.manropeRegular(Font.bodySmall))
-            .foregroundStyle(Color.textSecondary)
-    }
 
     @ViewBuilder
     private func section(_ domain: Domain, limit: Int) -> some View {
@@ -132,7 +132,9 @@ struct LikelyRankingPage: View {
                 }
             }
         } else if selectedDomain != nil {
-            note("No \(domain.title.lowercased()) likely near you this month")
+            Text("No \(domain.title.lowercased()) likely near you this month")
+                .font(.manropeRegular(Font.bodySmall))
+                .foregroundStyle(Color.textSecondary)
         }
     }
 
