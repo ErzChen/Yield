@@ -39,6 +39,7 @@ struct RootView: View {
     @AppStorage("fieldModeOnTrips") private var fieldModeOnTrips = true
     @AppStorage("appearance") private var appearance: Appearance = .auto
     
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(LocationManager.self) private var location
     @Environment(SpotStore.self) private var store
     @Environment(BannerCenter.self) private var banners
@@ -122,6 +123,32 @@ struct RootView: View {
         }
         .onChange(of: store.activeTrip?.id) {
             location.setRecording(store.activeTrip != nil)
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active && store.isLoaded {
+                store.syncSeasonReminders()
+            }
+        }
+        .onChange(of: store.isLoaded) {
+            store.syncSeasonReminders()
+        }
+        .onChange(of: store.finds.count + store.checks.count) {
+            store.syncSeasonReminders()
+        }
+        .onChange(of: store.activeTrip?.id) {
+            let enabled = UserDefaults.standard.object(
+                forKey: Reminders.tripKey
+            ) as? Bool ?? true
+            
+            guard store.activeTrip != nil, enabled else {
+                return
+            }
+            
+            Task {
+                if await Reminders.requestPermission() {
+                    store.syncTripReminders()
+                }
+            }
         }
         .task {
             location.onLocation = { point in

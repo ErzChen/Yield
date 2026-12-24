@@ -339,15 +339,16 @@ extension SpotStore {
     static let maxTripLength: TimeInterval = 8 * 60 * 60
     static let maxIdle: TimeInterval = 2 * 60 * 60
 
-    func abandonedTripEnd(now: Date = .now) -> Date? {
-        guard let trip = activeTrip else {
-            return nil
-        }
+    func lastActive(_ trip: Trip) -> Date {
         var lastActive = trip.startedAt
         if let last = tripPoints.last {
             let here = CLLocation(latitude: last.latitude, longitude: last.longitude)
+            
             if let moved = tripPoints.last(where: {
-                here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) > 50
+                here.distance(from: CLLocation(
+                    latitude: $0.latitude,
+                    longitude: $0.longitude
+                )) > 50
             }) {
                 lastActive = moved.time
             }
@@ -355,6 +356,14 @@ extension SpotStore {
         if let logged = tripLogs.map(\.time).max() {
             lastActive = max(lastActive, logged)
         }
+        return lastActive
+    }
+
+    func abandonedTripEnd(now: Date = .now) -> Date? {
+        guard let trip = activeTrip else {
+            return nil
+        }
+        let lastActive = lastActive(trip)
         let limit = trip.startedAt.addingTimeInterval(Self.maxTripLength)
         if now.timeIntervalSince(lastActive) >= Self.maxIdle {
             return min(lastActive, limit)
