@@ -139,6 +139,7 @@ struct SpeciesDetailView: View {
                 CustomButton("Add to a spot") {
                     isAdding = true
                 }
+                safetyDisclaimer
                 seasonChart
                 infoSection
             }
@@ -206,6 +207,19 @@ struct SpeciesDetailView: View {
         }
         .frame(height: Size.detailImage)
         .clipShape(RoundedRectangle(cornerRadius: Radius.card))
+    }
+    
+    private var safetyDisclaimer: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Size.small) {
+            Image(systemName: "exclamationmark.triangle.fill")
+            Text("Don’t eat or touch anything based on infomation from this app. It could be wrong and cause serious injury.")
+        }
+        .font(.manropeBold(Font.body))
+        .foregroundStyle(Color.failure)
+        .padding(Size.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.failure.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.tile))
     }
     
     private var seasonChart: some View {

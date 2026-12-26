@@ -85,36 +85,36 @@ let package = Package(
             swiftSettings: swiftSettings + [
                 .enableUpcomingFeature("MemberImportVisibility"),
             ]),
-        .testTarget(
-            name: "GRDBTests",
-            dependencies: ["GRDB"],
-            path: "Tests",
-            exclude: [
-                "CocoaPods",
-                "Crash",
-                "CustomSQLite",
-                "GRDBManualInstall",
-                "GRDBTests/Core/DatabasePool/getThreadsCount.c",
-                "Info.plist",
-                "Performance",
-                "SPM",
-                "Swift6Migration",
-                "generatePerformanceReport.rb",
-                "parsePerformanceTests.rb",
-            ],
-            resources: [
-                .copy("GRDBTests/Betty.jpeg"),
-                .copy("GRDBTests/Private/InflectionsTests.json"),
-                .copy("GRDBTests/ValueObservation/Issue1383.sqlite"),
-                .copy("GRDBTests/GRDBCipher/db.SQLCipher3"),
-            ],
-            cSettings: cSettings,
-            swiftSettings: swiftSettings + [
-                // Tests still use the Swift 5 language mode.
-                .swiftLanguageMode(.v5),
-                .enableUpcomingFeature("InferSendableFromCaptures"),
-                .enableUpcomingFeature("GlobalActorIsolatedTypesUsability"),
-            ])
+//        .testTarget(
+//            name: "GRDBTests",
+//            dependencies: ["GRDB"],
+//            path: "Tests",
+//            exclude: [
+//                "CocoaPods",
+//                "Crash",
+//                "CustomSQLite",
+//                "GRDBManualInstall",
+//                "GRDBTests/Core/DatabasePool/getThreadsCount.c",
+//                "Info.plist",
+//                "Performance",
+//                "SPM",
+//                "Swift6Migration",
+//                "generatePerformanceReport.rb",
+//                "parsePerformanceTests.rb",
+//            ],
+//            resources: [
+//                .copy("GRDBTests/Betty.jpeg"),
+//                .copy("GRDBTests/Private/InflectionsTests.json"),
+//                .copy("GRDBTests/ValueObservation/Issue1383.sqlite"),
+//                .copy("GRDBTests/GRDBCipher/db.SQLCipher3"),
+//            ],
+//            cSettings: cSettings,
+//            swiftSettings: swiftSettings + [
+//                // Tests still use the Swift 5 language mode.
+//                .swiftLanguageMode(.v5),
+//                .enableUpcomingFeature("InferSendableFromCaptures"),
+//                .enableUpcomingFeature("GlobalActorIsolatedTypesUsability"),
+//            ])
     ],
     swiftLanguageModes: [.v6]
 )

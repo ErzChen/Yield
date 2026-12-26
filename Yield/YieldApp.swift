@@ -97,7 +97,9 @@ struct RootView: View {
     }
 
     private func advanceWalk() {
-        guard let index = walkIndex else { return }
+        guard let index = walkIndex else {
+            return
+        }
         if index + 1 < walkSteps.count {
             walkIndex = index + 1
         } else {
@@ -226,7 +228,9 @@ struct RootView: View {
             location.onLocation = {
                 point in
                 
-                Task { await store.addPoint(point) }
+                Task {
+                    await store.addPoint(point)
+                }
             }
             location.start()
             if !store.isLoaded {
@@ -238,6 +242,8 @@ struct RootView: View {
                     }
                     await addSampleData(to: store, at: coordinate)
                 }
+                let coordinate = await location.firstFix()
+                await addSampleData(to: store, at: coordinate)
             }
         }
         .onChange(of: widgetAction, initial: true) {
