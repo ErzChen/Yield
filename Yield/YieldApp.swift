@@ -242,8 +242,6 @@ struct RootView: View {
                     }
                     await addSampleData(to: store, at: coordinate)
                 }
-                let coordinate = await location.firstFix()
-                await addSampleData(to: store, at: coordinate)
             }
         }
         .onChange(of: widgetAction, initial: true) {
