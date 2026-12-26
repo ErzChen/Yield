@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  Yield is an iOS foraging, wildlife and fishing log. Save your spots, record what you find, and see what's likely in season near you.
+  Yield is an iOS foraging, wildlife and fishing log/toolkit. Save your spots, record what you find, and see what's likely in season near you.
 </p>
 
 ## Screenshots
