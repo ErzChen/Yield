@@ -4,7 +4,7 @@ import CoreLocation
 func pastFindYears(
     finds: [Find],
     spotIds: Set<Int64>,
-    today: Date = .now
+    today: Date = Demo.now
 ) -> [(speciesId: Int, years: Int)] {
     let calendar = Calendar.current
     let now = dayOfYear(today)
@@ -94,8 +94,6 @@ struct LikelyWeekly: View {
     // MARK: Content
     
     private func row(_ item: LikelySpecies) -> some View {
-        let domain = domains.first { $0.id == item.species.domain }?.title ?? ""
-
         return HStack(spacing: Size.medium) {
             SpeciesPhoto(speciesId: item.species.id, urlString: item.species.url)
                 .frame(width: Size.speciesThumb, height: Size.speciesThumb)

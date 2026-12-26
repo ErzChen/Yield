@@ -2,10 +2,10 @@ import GRDB
 import CoreLocation
 
 final class UserDatabase {
-    static let shared = UserDatabase()
+    static private(set) var shared = UserDatabase(file: "user.sqlite")
     private let queue: DatabaseQueue
 
-    private init() {
+    private init(file: String) {
         let supportDir = try! FileManager.default.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,
@@ -13,7 +13,7 @@ final class UserDatabase {
             create: true
         )
 
-        let dbURL = supportDir.appendingPathComponent("user.sqlite")
+        let dbURL = supportDir.appendingPathComponent(file)
         queue = try! DatabaseQueue(path: dbURL.path)
 
         var migrator = DatabaseMigrator()
@@ -91,6 +91,51 @@ final class UserDatabase {
             }
         }
         try! migrator.migrate(queue)
+    }
+    
+    static func useDemoDatabase() {
+        if let dir = try? FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: true
+        ) {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent("demo.sqlite"))
+        }
+        shared = UserDatabase(file: "demo.sqlite")
+    }
+    
+    static func deleteDemoDatabase() {
+        if let dir = try? FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: true
+        ) {
+            try? FileManager.default.removeItem(
+                at: dir.appendingPathComponent("demo.sqlite")
+            )
+        }
+    }
+
+    func deleteTrip(_ id: Int64) async throws {
+        try await queue.write {
+            db in
+            
+            _ = try Trip.deleteOne(db, key: id)
+        }
+    }
+
+    func deleteTrips(olderThan days: Int) async throws {
+        let cutoff = Date.now.addingTimeInterval(-Double(days) * 86_400)
+        try await queue.write {
+            db in
+            
+            _ = try Trip.filter(
+                Column("ended_at") != nil
+                && Column("ended_at"
+            ) < cutoff).deleteAll(db)
+        }
+    }
+
+    static func useRealDatabase() {
+        shared = UserDatabase(file: "user.sqlite")
     }
 }
 
@@ -257,7 +302,7 @@ extension UserDatabase {
     
     func addTripPoint(
         tripId: Int64,
-    	location: CLLocation
+        location: CLLocation
     ) async throws -> TripPoint {
         try await queue.write {
             db in

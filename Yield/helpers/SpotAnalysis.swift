@@ -22,6 +22,49 @@ struct Reliability {
     }
 }
 
+private func seasonYear(_ date: Date, origin: Int) -> Int {
+    let calendar = Calendar.current
+    let shifted = calendar.date(byAdding: .day, value: 1 - origin, to: date) ?? date
+    return calendar.component(.year, from: shifted)
+}
+
+private func seasonRange(
+    _ dates: [Date],
+    dayNumber: (Date) -> Int
+) -> (start: Int, end: Int, origin: Int, years: Set<Int>)? {
+    let days = Set(dates.map(dayNumber)).sorted()
+    guard let first = days.first, let last = days.last else {
+        return nil
+    }
+
+    var origin = first
+    var longest = first + 365 - last
+    for (a, b) in zip(days, days.dropFirst()) where b - a > longest {
+        longest = b - a
+        origin = b
+    }
+
+    let seasons = Dictionary(grouping: dates) { seasonYear($0, origin: origin) }
+    let offsets = seasons.values.map {
+        group in
+        
+        group.map { (dayNumber($0) - origin + 365) % 365 }
+    }
+    guard
+        let start = median(offsets.compactMap { $0.min() }),
+        let end = median(offsets.compactMap { $0.max() })
+    else {
+        return nil
+    }
+
+    return (
+        (start + origin - 1) % 365 + 1,
+        (end + origin - 1) % 365 + 1,
+        origin,
+        Set(seasons.keys)
+    )
+}
+
 struct TimingWindow {
     let start: Int
     let end: Int
@@ -72,17 +115,10 @@ func timingWindow(
     finds: [Find]
 ) -> TimingWindow? {
     let dates = finds.filter { $0.speciesId == speciesId }.map(\.day)
-    let byYear = Dictionary(grouping: dates) {
-        Calendar.current.component(.year, from: $0)
-    }
-    let starts = byYear.values.compactMap { $0.min() }.map(dayOfYear)
-    let ends = byYear.values.compactMap { $0.max() }.map(dayOfYear)
-    
-    guard let start = median(starts), let end = median(ends) else {
+    guard let range = seasonRange(dates, dayNumber: dayOfYear) else {
         return nil
     }
-    
-    return TimingWindow(start: start, end: end, years: byYear.count)
+    return TimingWindow(start: range.start, end: range.end, years: range.years.count)
 }
 
 func wilsonInterval(
@@ -103,7 +139,7 @@ func wilsonInterval(
     return (max(0, center - margin), min (1, center + margin))
 }
 
-func recencyWeight(_ day: Date, today: Date = .now) -> Double {
+func recencyWeight(_ day: Date, today: Date = Demo.now) -> Double {
     let secondsPerYear = 365.25 * 24 * 60 * 60
     let age = max(today.timeIntervalSince(day) / secondsPerYear, 0)
     return pow(0.5, age / Reliability.halfLifeYears)
@@ -141,8 +177,9 @@ func reliability(
         if let phenology {
             seasonal = phenology[currentWeek(day)] ?? 0
         } else if let window, window.years >= 2 {
-            let d = dayOfYear(day)
-            seasonal = (d >= window.start - windowMargin && d <= window.end + windowMargin) ? 1 : 0
+            let length = (window.end - window.start + 365) % 365
+            let sinceStart = (dayOfYear(day) - window.start + windowMargin + 730) % 365
+            seasonal = sinceStart <= length + 2 * windowMargin ? 1 : 0
         }
 
         if seasonal < minPhenology {
@@ -379,7 +416,7 @@ private func seasonDay(_ date: Date) -> Int {
 func outlook(
     finds: [Find],
     checks: [Checked],
-    today: Date = .now,
+    today: Date = Demo.now,
     horizon: Int = 60
 ) -> [Outlook] {
     let now = seasonDay(today)
@@ -390,19 +427,21 @@ func outlook(
         SpotSpecies(speciesId: $0.speciesId, spotId: $0.spotId)
     }
     
-    let items: [Outlook] = groups.compactMap { key, group -> Outlook? in
-        guard let first = group.first else {
+    let items: [Outlook] = groups.compactMap {
+        key, group -> Outlook? in
+        
+        guard
+            let first = group.first,
+            let range = seasonRange(group.map(\.day), dayNumber: seasonDay)
+        else {
             return nil
         }
-        let byYear = Dictionary(grouping: group) { yearOf($0.day) }
-        let starts = byYear.values.compactMap { $0.map { seasonDay($0.day) }.min() }
-        let ends = byYear.values.compactMap { $0.map { seasonDay($0.day) }.max() }
-        guard let start = median(starts), let end = median(ends) else {
-            return nil
-        }
+        let start = range.start
+        let end = range.end
+        let length = (end - start + 365) % 365
 
         let sinceOpening = (now - (start - 7) + 730) % 365
-        let isActive = sinceOpening <= end - start + 14
+        let isActive = sinceOpening <= length + 14
         let daysUntil = isActive ? 0 : (start - now + 365) % 365
         guard daysUntil <= horizon else {
             return nil
@@ -418,16 +457,21 @@ func outlook(
         }.map(\.day)
         
         let inWindow = lookedDays.filter {
-            let day = seasonDay($0)
-            return day >= start - 14 && day <= end + 14
+            (seasonDay($0) - start + 14 + 730) % 365 <= length + 28
         }
-        
-        let lookedYears = Set(inWindow.map(yearOf)).union(byYear.keys)
+
+        let lookedYears = Set(inWindow.map { seasonYear($0, origin: range.origin) })
+            .union(range.years)
 
         return Outlook(
-            speciesId: key.speciesId, spotId: key.spotId, name: first.speciesName,
-            start: start, end: end, daysUntil: daysUntil,
-            foundYears: byYear.count, lookedYears: lookedYears.count,
+            speciesId: key.speciesId,
+            spotId: key.spotId,
+            name: first.speciesName,
+            start: start,
+            end: end,
+            daysUntil: daysUntil,
+            foundYears: range.years.count,
+            lookedYears: lookedYears.count,
             typicalAmount: median(group.map(\.amount))
         )
     }

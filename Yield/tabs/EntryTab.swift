@@ -58,7 +58,7 @@ struct EntryTab: View {
     
     @State private var hasFoundSpecies: Bool = true
     @State private var selectedSpot: Spot?
-    @State private var date: Date = .now
+    @State private var date: Date = Demo.now
     @State private var domains: Set<String> = Set()
     @State private var finds: [DraftFind] = []
     @State private var pickingSpecies = false
@@ -155,7 +155,7 @@ struct EntryTab: View {
             DatePicker(
                 "",
                 selection: $date,
-                in: ...Date.now,
+                in: ...Demo.now,
                 displayedComponents: .date
             )
             .labelsHidden()
@@ -199,7 +199,7 @@ struct EntryTab: View {
         finds = []
         domains = []
         hasFoundSpecies = true
-        date = .now
+        date = Demo.now
     }
     
     private func save() {

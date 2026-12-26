@@ -85,6 +85,7 @@ struct TeachSpotPage: View {
             .padding(.bottom, Size.pagePadding)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .completes(.teach)
         .scrollIndicators(.hidden)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.background)

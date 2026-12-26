@@ -14,7 +14,7 @@ struct LastYearFind: Identifiable {
 func lastYearFinds(
     finds: [Find],
     spots: [Spot],
-    today: Date = .now
+    today: Date = Demo.now
 ) -> [LastYearFind] {
     let calendar = Calendar.current
     let start = calendar.startOfDay(for: today)

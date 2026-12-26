@@ -91,7 +91,7 @@ struct MapTab: View {
     // MARK: Content
     
     private var mapView: some View {
-        CustomMap(
+        AppMap(
             start: location.coordinate,
             isFollowing: $isFollowing,
             spots: showsSpots ? store.spots : [],

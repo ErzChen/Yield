@@ -13,6 +13,12 @@ struct TodayTab: View {
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
                     
+                    if Demo.isOn {
+                        Text("Sample data")
+                            .font(.manropeRegular(Font.bodySmall))
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    
                     if let trip = store.activeTrip {
                         Button(action: onTrip) {
                             HStack(spacing: Size.medium) {

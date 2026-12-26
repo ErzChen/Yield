@@ -6,6 +6,7 @@ struct NavBar: View {
     @State private var logItemsVisible = false
     
     @Binding var currentTab: String
+    var forcesMenu = false
     
     let onAction: (String) -> Void
 
@@ -35,6 +36,11 @@ struct NavBar: View {
             .clipped()
             .ignoresSafeArea(edges: .bottom)
         }
+        .onChange(of: forcesMenu, initial: true) {
+            if forcesMenu != logMenuOpened {
+                toggleLogMenu()
+            }
+        }
     }
     
     // MARK: Content
@@ -42,6 +48,7 @@ struct NavBar: View {
     private func slot(_ tabSymbol: String, _ tabTitle: String, _ actionSymbol: String, _ actionTitle: String) -> some View {
         ZStack {
             tabButton(tabSymbol, tabTitle)
+                .tourAnchor(tabTitle)
                 .opacity(logMenuOpened ? 0 : 1)
                 .allowsHitTesting(!logMenuOpened)
                 .animation(
@@ -50,6 +57,7 @@ struct NavBar: View {
                 )
 
             menuButton(actionSymbol, actionTitle)
+                .tourAnchor(actionTitle)
                 .opacity(logItemsVisible ? 1 : 0)
                 .allowsHitTesting(logItemsVisible)
         }
@@ -89,6 +97,10 @@ struct NavBar: View {
                     .font(.manropeMedium(Font.label))
             }
             .foregroundStyle(Color.surface)
+            .opacity(
+                ["Entry", "Map", "Identify", "Trip"]
+                    .contains(currentTab) && currentTab != title ? 0.45 : 1
+            )
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
@@ -104,19 +116,36 @@ struct NavBar: View {
                 .animation(Motion.spring, value: logMenuOpened)
                 .foregroundStyle(Color.surface)
                 .frame(width: Size.navButton, height: Size.navButton)
-                .background(Circle().fill(Color.accent).strokeBorder(Color.surface, lineWidth: 4))
-                .shadow(color: logMenuOpened ? Color.textSecondary : Color.clear, radius: 4, y: 2)
+                .background(
+                    Circle()
+                        .fill(Color.accent)
+                        .strokeBorder(Color.surface, lineWidth: 4)
+                )
+                .shadow(
+                    color: logMenuOpened ? Color.textSecondary : Color.clear,
+                    radius: 4,
+                    y: 2
+                )
         }
+        .tourAnchor("plus")
         .frame(maxWidth: .infinity)
     }
 
     private func toggleLogMenu() {
         if logMenuOpened {
-            withAnimation(Motion.fastFade) { logItemsVisible = false }
-            withAnimation(Motion.spring.delay(0.1)) { logMenuOpened = false }
+            withAnimation(Motion.fastFade) {
+                logItemsVisible = false
+            }
+            withAnimation(Motion.spring.delay(0.1)) {
+                logMenuOpened = false
+            }
         } else {
-            withAnimation(Motion.spring) { logMenuOpened = true }
-            withAnimation(Motion.fade.delay(0.3)) { logItemsVisible = true }
+            withAnimation(Motion.spring) {
+                logMenuOpened = true
+            }
+            withAnimation(Motion.fade.delay(0.3)) {
+                logItemsVisible = true
+            }
         }
     }
 }

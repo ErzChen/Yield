@@ -2,17 +2,10 @@ import SwiftUI
 import AVFoundation
 
 struct CameraPreview: UIViewRepresentable {
-    let session: AVCaptureSession
+    let view: PreviewView
 
     func makeUIView(context: Context) -> PreviewView {
-        let view = PreviewView()
-        view.previewLayer.videoGravity = .resizeAspectFill
-
-        Task {
-            @MainActor in
-            
-            view.previewLayer.session = session
-        }
+        view.removeFromSuperview()
         return view
     }
 

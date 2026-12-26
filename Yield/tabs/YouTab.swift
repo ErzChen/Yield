@@ -23,6 +23,7 @@ struct YouTab: View {
     @AppStorage("appearance") private var appearance: Appearance = .auto
     @AppStorage(Units.key) private var units: Units = .auto
     @AppStorage(IDSettings.strictKey) private var isStrict = false
+    @AppStorage("tripRetentionDays") private var retention = 0
 
     var body: some View {
         NavigationStack {
@@ -31,6 +32,12 @@ struct YouTab: View {
                     Text("You")
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
+                    
+                    if !Demo.isOn {
+                        CustomButton("Replay the tour next launch", isOutlined: true) {
+                            UserDefaults.standard.set(false, forKey: "skipWelcome")
+                        }
+                    }
                     
                     VStack(alignment: .leading, spacing: Size.medium) {
                         Text("Field mode")
@@ -49,7 +56,9 @@ struct YouTab: View {
                             .font(.besleyMedium(Font.heading))
                             .foregroundStyle(Color.textPrimary)
                         Picker("Appearance", selection: $appearance) {
-                            ForEach(Appearance.allCases, id: \.self) { option in
+                            ForEach(Appearance.allCases, id: \.self) {
+                                option in
+                                
                                 Text(option.rawValue)
                             }
                         }
@@ -62,7 +71,9 @@ struct YouTab: View {
                             .font(.besleyMedium(Font.heading))
                             .foregroundStyle(Color.textPrimary)
                         Picker("Units", selection: $units) {
-                            ForEach(Units.allCases, id: \.self) { option in
+                            ForEach(Units.allCases, id: \.self) {
+                                option in
+                                
                                 Text(option.rawValue)
                             }
                         }
@@ -118,6 +129,22 @@ struct YouTab: View {
 
                     }
                     
+                    VStack(alignment: .leading, spacing: Size.medium) {
+                        Text("Auto-delete trips")
+                            .font(.besleyMedium(Font.heading))
+                            .foregroundStyle(Color.textPrimary)
+                        Picker("Auto-delete trips", selection: $retention) {
+                            Text("Never").tag(0)
+                            Text("90 days").tag(90)
+                            Text("1 year").tag(365)
+                        }
+                        .pickerStyle(.segmented)
+                        Text("Older trips are removed when Yield next opens. Finds are kept")
+                            .font(.manropeRegular(Font.bodySmall))
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    .cardStyle()
+
                     DataCard()
                     
                     NavigationLink {
@@ -136,6 +163,12 @@ struct YouTab: View {
                     }
                 }
                 .padding(Size.pagePadding)
+            }
+            .completes(.settings)
+            .onChange(of: fieldMode) {
+                if fieldMode {
+                    Tutorial.shared.complete(.field)
+                }
             }
             .scrollIndicators(.hidden)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -184,7 +217,7 @@ private struct DataCard: View {
                     banners.show("End your trip first", style: .info)
                 }
             }
-            // On the button, so it doesn't clash with the exporter
+
             .fileImporter(isPresented: $isPickingBackup, allowedContentTypes: [.json]) { result in
                 if case .success(let url) = result {
                     read(url)
@@ -215,7 +248,9 @@ private struct DataCard: View {
             document: document,
             contentType: .json,
             defaultFilename: backupName
-        ) { result in
+        ) {
+            result in
+            
             switch result {
             case .success:
                 banners.show("Backup saved")
@@ -231,7 +266,9 @@ private struct DataCard: View {
     }
 
     private func confirmPopup(_ backup: BackupData) -> some View {
-        PopupModal(onClosed: { withoutAnimation { pending = nil } }) { close in
+        PopupModal(onClosed: { withoutAnimation { pending = nil } }) {
+            close in
+            
             Text("Replace your data?")
                 .font(.besleyMedium(Font.subtitle))
                 .foregroundStyle(Color.textPrimary)

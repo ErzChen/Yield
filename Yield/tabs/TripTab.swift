@@ -114,7 +114,7 @@ struct TripTab: View {
     // MARK: Content
 
     private var map: some View {
-        CustomMap(
+        AppMap(
             start: location.coordinate,
             route: route,
             isFollowing: $isFollowing

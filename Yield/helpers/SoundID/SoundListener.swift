@@ -61,8 +61,23 @@ final class SoundListener {
     var endedAt: Date?
     
     @ObservationIgnored private var wasRecording = false
+    @ObservationIgnored private var stopRequested = false
     @ObservationIgnored private let mic = Microphone()
-    @ObservationIgnored private var identifier: SoundIdentifier?
+    
+    private static var loading: Task<SoundIdentifier, Error>?
+
+    static func model() async throws -> SoundIdentifier {
+        let task = loading ?? Task.detached {
+            try SoundIdentifier()
+        }
+        loading = task
+        do {
+            return try await task.value
+        } catch {
+            loading = nil
+            throw error
+        }
+    }
     
     func listen() async {
         guard !isListening else {
@@ -71,9 +86,10 @@ final class SoundListener {
         
         isListening = true
         wasRecording = true
+        stopRequested = false
         matches = []
         levels = []
-        status = "Listening"
+        status = "Getting ready"
         startedAt = nil
         endedAt = nil
         
@@ -86,8 +102,7 @@ final class SoundListener {
         }
         
         do {
-            let model = try identifier ?? SoundIdentifier()
-            identifier = model
+            let model = try await Self.model()
             var tally = Tally(classCount: model.classes.count)
             
             let windows = try await mic.start {
@@ -100,6 +115,10 @@ final class SoundListener {
                 }
             }
             startedAt = .now
+            status = "Listening"
+            if stopRequested {
+                mic.stop()
+            }
             
             let limit = Task {
                 try? await Task.sleep(for: .seconds(120))
@@ -122,6 +141,7 @@ final class SoundListener {
     }
     
     func stop() {
+        stopRequested = true
         if startedAt != nil && endedAt == nil {
             endedAt = .now
         }
@@ -178,8 +198,7 @@ final class SoundListener {
                 -Double(samples.count) / Spectrogram.sampleRate
             )
             
-            let model = try identifier ?? SoundIdentifier()
-            identifier = model
+            let model = try await Self.model()
             var tally = Tally(classCount: model.classes.count)
             
             let size = Spectrogram.windowSamples

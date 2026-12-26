@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import PhotosUI
+import AVFoundation
 
 struct PickedVideo: Transferable {
     let url: URL
@@ -24,13 +25,15 @@ struct PickedVideo: Transferable {
 }
 
 struct SoundView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    
     @State private var listener = SoundListener()
     @State private var videoItem: PhotosPickerItem?
+    @State private var player: AVPlayer?
     @State private var addingSpecies: SpeciesSummary?
     @State private var isImporting = false
     @State private var isPickingVideo = false
     @State private var showsResults = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isSettling: Bool {
         !listener.matches.isEmpty && !showsResults
@@ -65,6 +68,26 @@ struct SoundView: View {
             .clipped()
 
             controls
+            
+            if Demo.isOn {
+                HStack(spacing: Size.small) {
+                    CustomButton("Example 1", isOutlined: true) {
+                        tryExample("example-sound-1")
+                    }
+                    CustomButton("Example 2", isOutlined: true) {
+                        tryExample("example-sound-2")
+                    }
+                }
+                .disabled(listener.isListening || listener.isAnalyzing)
+            }
+        }
+        .completes(.sound)
+        .task {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else {
+                return
+            }
+            _ = try? await SoundListener.model()
         }
         .navigationDestination(item: $addingSpecies) {
             species in
@@ -109,24 +132,7 @@ struct SoundView: View {
         }
     }
     
-    private func reveal() {
-        guard !listener.matches.isEmpty else {
-            showsResults = false
-            return
-        }
-        guard !showsResults else {
-            return
-        }
-        Task {
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 500))
-            guard !listener.matches.isEmpty else {
-                return
-            }
-            withAnimation(Motion.panel) {
-                showsResults = true
-            }
-        }
-    }
+    // MARK: Content
 
     private var listeningCard: some View {
         VStack(spacing: Size.large) {
@@ -261,6 +267,43 @@ struct SoundView: View {
                 .background(Circle().fill(Color.accent))
                 .padding(Size.extraSmall)
                 .overlay(Circle().strokeBorder(Color.accent, lineWidth: 2))
+        }
+    }
+    
+    // MARK: Helpers
+    
+    private func tryExample(_ name: String) {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "mp3") else {
+            print("Missing example:", name)
+            return
+        }
+
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+        player?.pause()
+        player = AVPlayer(url: url)
+        player?.play()
+
+        Task {
+            await listener.identify(file: url)
+        }
+    }
+    
+    private func reveal() {
+        guard !listener.matches.isEmpty else {
+            showsResults = false
+            return
+        }
+        guard !showsResults else {
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 500))
+            guard !listener.matches.isEmpty else {
+                return
+            }
+            withAnimation(Motion.panel) {
+                showsResults = true
+            }
         }
     }
 }

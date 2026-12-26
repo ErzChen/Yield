@@ -7,17 +7,19 @@ private struct HeatPick: Equatable {
 
 struct SeasonHeatmapCard: View {
     @Environment(SpotStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var spotId: Int64?
     @State private var domain: Domain?
     @State private var picked: HeatPick?
     @State private var showsAll = false
     @State private var isRevealed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let rowLimit = 6
     private var spotOptions: [DropdownOption<Int64?>] {
         [DropdownOption<Int64?>(value: nil, title: "All spots")]
-            + store.spots.map { DropdownOption<Int64?>(value: $0.id, title: $0.name) }
+            + store.spots.map {
+                DropdownOption<Int64?>(value: $0.id, title: $0.name)
+            }
     }
 
     var body: some View {
@@ -80,7 +82,9 @@ struct SeasonHeatmapCard: View {
                 .fill(Color.surface)
                 .strokeBorder(Color.border, lineWidth: 1)
         }
-        .onScrollVisibilityChange(threshold: 0.5) { isVisible in
+        .onScrollVisibilityChange(threshold: 0.5) {
+            isVisible in
+            
             if isVisible {
                 isRevealed = true
             }
@@ -117,11 +121,14 @@ struct SeasonHeatmapCard: View {
                 .lineLimit(1)
                 .frame(width: Size.labelWidth, alignment: .leading)
 
-            ForEach(1...12, id: \.self) { month in
+            ForEach(1...12, id: \.self) {
+                month in
+                
                 let pick = HeatPick(speciesId: row.speciesId, month: month)
 
                 Button {
                     picked = pick
+                    Tutorial.shared.complete(.seasonMap)
                 } label: {
                     swatch(row.cells[month - 1])
                         .scaleEffect(isRevealed || reduceMotion ? 1 : 0.3)

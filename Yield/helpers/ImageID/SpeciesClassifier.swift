@@ -24,6 +24,10 @@ actor SpeciesClassifier {
 
     private let otherLabel = "other"
     private var model: VNCoreMLModel?
+    
+    func warmUp() {
+        _ = try? loadModel()
+    }
 
     func identify(
         _ images: [UIImage],

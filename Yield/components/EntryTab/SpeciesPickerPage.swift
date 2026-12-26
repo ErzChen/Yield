@@ -8,7 +8,9 @@ struct SpeciesPickerPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Size.medium) {
             header
-            SpeciesSearchList { species in
+            SpeciesSearchList {
+                species in
+                
                 onPick(species)
                 dismiss()
             }

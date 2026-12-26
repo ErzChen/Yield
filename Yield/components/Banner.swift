@@ -29,6 +29,8 @@ struct Banner: Identifiable {
 }
 
 struct BannerView: View {
+    @Environment(BannerCenter.self) private var banners
+
     let banner: Banner
     
     var body: some View {
@@ -43,6 +45,8 @@ struct BannerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .bordered(.surface, Radius.tile)
         .appShadow()
+        .contentShape(Rectangle())
+        .onTapGesture { banners.dismiss() }
     }
 }
 
@@ -62,5 +66,10 @@ final class BannerCenter {
             }
             current = nil
         }
+    }
+
+    func dismiss() {
+        hideTask?.cancel()
+        current = nil
     }
 }

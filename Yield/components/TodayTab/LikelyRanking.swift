@@ -10,7 +10,7 @@ struct LikelyRankingCard: View {
                     .font(.system(size: Size.iconFeature))
                     .foregroundStyle(Color.accent)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Expect in \(Date.now.formatted(.dateTime.month(.wide)))")
+                    Text("Expect in \(Demo.now.formatted(.dateTime.month(.wide)))")
                         .font(.besleyMedium(Font.heading))
                         .foregroundStyle(Color.textPrimary)
                     Text("Common species for this month")
@@ -39,7 +39,7 @@ struct LikelyRankingPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Size.large) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Expect in \(Date.now.formatted(.dateTime.month(.wide)))")
+                    Text("Expect in \(Demo.now.formatted(.dateTime.month(.wide)))")
                         .font(.besleyBold(Font.title))
                         .foregroundStyle(Color.textPrimary)
                     Text("Based on sightings in your area at this time of year")
@@ -79,6 +79,7 @@ struct LikelyRankingPage: View {
             .padding(.bottom, Size.pagePadding)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .completes(.expect)
         .scrollIndicators(.hidden)
         .background(Color.background)
         .navigationBarBackButtonHidden(true)

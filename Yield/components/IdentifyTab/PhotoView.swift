@@ -7,7 +7,7 @@ struct PhotoView: View {
     @Binding var photos: [UIImage]
     @Binding var isReviewing: Bool
 
-    @State private var camera = CameraModel()
+    @State private var camera = CameraModel.shared
     @State private var zoomStart: CGFloat = 1
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var selectedIndex = 0
@@ -34,8 +34,12 @@ struct PhotoView: View {
         }
         .task {
             await camera.prepare()
+            guard !Task.isCancelled else {
+                return
+            }
             camera.start()
             camera.setZoom(zoomStart)
+            await SpeciesClassifier.shared.warmUp()
         }
         .onDisappear {
             camera.stop()
@@ -57,19 +61,15 @@ struct PhotoView: View {
     private var cameraView: some View {
         VStack(spacing: Size.large) {
             ZStack {
-                if camera.isAuthorized == true {
-                    CameraPreview(session: camera.session)
-                } else {
-                    Color.surface
-                        .overlay {
-                            if camera.isAuthorized == false {
-                                Text("Camera access is off. Enable it in Settings, or pick photos from your library")
-                                    .font(.manropeMedium(Font.body))
-                                    .foregroundStyle(Color.textSecondary)
-                                    .multilineTextAlignment(.center)
-                                    .padding(Size.large)
-                            }
-                        }
+                Color.surface
+                if camera.isAuthorized == true && camera.isReady {
+                    CameraPreview(view: camera.previewView)
+                } else if camera.isAuthorized == false {
+                    Text("Camera access is off. Enable it in Settings, or pick photos from your library")
+                        .font(.manropeMedium(Font.body))
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(Size.large)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -105,6 +105,17 @@ struct PhotoView: View {
             }
             
             controls
+            
+            if Demo.isOn {
+                HStack(spacing: Size.small) {
+                    CustomButton("Example 1", isOutlined: true) {
+                        tryExample("example-photo-1")
+                    }
+                    CustomButton("Example 2", isOutlined: true) {
+                        tryExample("example-photo-2")
+                    }
+                }
+            }
         }
     }
 
@@ -244,6 +255,19 @@ struct PhotoView: View {
     }
 
     // MARK: Helpers
+    
+    private func tryExample(_ name: String) {
+        guard
+            remaining > 0,
+            let url = Bundle.main.url(forResource: name, withExtension: "avif"),
+            let image = UIImage(contentsOfFile: url.path)
+        else {
+            return
+        }
+        photos.append(image)
+        selectedIndex = photos.count - 1
+        isReviewing = true
+    }
 
     private func identify() {
         guard !isIdentifying else {

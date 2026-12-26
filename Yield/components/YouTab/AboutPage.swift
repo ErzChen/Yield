@@ -17,6 +17,10 @@ private let credits: [Credit] = [
         text: "Names and seasonal sighting patterns from iNaturalist."
     ),
     Credit(
+        title: "Satellite imagery",
+        text: "Global satellite imagery from the ESA WorldCover Sentinel-2 2021 RGB composite (CC BY 4.0), processed into custom offline map tiles."
+    ),
+    Credit(
         title: "Sound identification",
         text: "Perch 2.0 by Google (Apache 2.0), converted to Core ML, with a classifier trained for Yield."
     ),

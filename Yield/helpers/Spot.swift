@@ -84,12 +84,21 @@ struct DayEntry: Identifiable {
     var spots: [Spot] = [] { didSet { syncLiveActivity() } }
     var finds: [Find] = []
     var checks: [Checked] = []
-    var activeTrip: Trip? = nil { didSet { syncLiveActivity() } }
-    var tripPoints: [TripPoint] = [] { didSet { syncLiveActivity() } }
-    var tripLogs: [TripLog] = [] { didSet { syncLiveActivity() } }
+    var activeTrip: Trip? = nil { didSet {
+        syncLiveActivity()
+        syncTripReminders()
+    } }
+    var tripPoints: [TripPoint] = [] { didSet {
+        syncLiveActivity()
+        syncTripReminders()
+    } }
+    var tripLogs: [TripLog] = [] { didSet {
+        syncLiveActivity()
+        syncTripReminders()
+    } }
     var phenology: [Int64: [Int: [Int: Double]]] = [:]
     var isLoaded = false  { didSet { syncLiveActivity() } }
-    let shared = UserDatabase.shared
+    var shared: UserDatabase { .shared }
 
     func load() async {
         spots = (try? await shared.fetchSpots()) ?? []
@@ -172,6 +181,7 @@ extension SpotStore {
         do {
             let newSpot = try await shared.addSpot(uniqueName(name), coordinate)
             spots.append(newSpot)
+            Tutorial.shared.complete(.pin)
             return newSpot
         } catch {
             print("Error creating new spot:", error)
@@ -182,7 +192,7 @@ extension SpotStore {
     @discardableResult func addFinds(
         to spot: Spot,
         domains: String,
-        date: Date = .now,
+        date: Date = Demo.now,
         finds newFinds: [NewFind]
     ) async -> Bool {
         guard let spotId = spot.id else {
@@ -200,6 +210,12 @@ extension SpotStore {
                 finds = try await shared.fetchFinds()
             }
             await recordOnTrip(spotId: spotId, date: date, finds: newFinds)
+            if newFinds.contains(where: { $0.speciesName == morel }) {
+                Tutorial.shared.complete(.log)
+            }
+            if newFinds.isEmpty {
+                Tutorial.shared.complete(.check)
+            }
             return true
         } catch {
             print("Error saving:", error)
@@ -251,7 +267,7 @@ extension SpotStore {
     }
     
     func loadPhenology(for spot: Spot) async {
-        guard let spotId = spot.id else {
+        guard !Demo.isOn, let spotId = spot.id else {
             return
         }
         
@@ -305,7 +321,10 @@ extension SpotStore {
     }
     
     private func recordOnTrip(spotId: Int64, date: Date, finds newFinds: [NewFind]) async {
-        guard let tripId = activeTrip?.id, Calendar.current.isDateInToday(date) else {
+        guard
+            let tripId = activeTrip?.id,
+            Calendar.current.isDate(date, inSameDayAs: Demo.now)
+        else {
             return
         }
         
@@ -397,6 +416,7 @@ extension SpotStore {
             activeTrip = nil
             tripPoints = []
             tripLogs = []
+            Tutorial.shared.complete(.trip)
             return trip
         } catch {
             print("Error ending trip:", error)

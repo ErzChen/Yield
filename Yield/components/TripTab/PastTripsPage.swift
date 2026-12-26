@@ -3,6 +3,7 @@ import SwiftUI
 struct PastTripsPage: View {
     @State private var trips: [Trip] = []
     @State private var loaded = false
+    @State private var toDelete: Trip?
 
     var body: some View {
         ScrollView {
@@ -20,19 +21,26 @@ struct PastTripsPage: View {
                 ForEach(trips) {
                     trip in
 
-                    NavigationLink {
-                        TripSummaryPage(trip: trip)
-                    } label: {
-                        HStack {
-                            Text(trip.startedAt.formatted(date: .abbreviated, time: .shortened))
-                                .font(.besleyMedium(Font.body))
-                                .foregroundStyle(Color.textPrimary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: Size.iconInline))
-                                .foregroundStyle(Color.textSecondary)
+                    HStack {
+                        NavigationLink {
+                            TripSummaryPage(trip: trip)
+                        } label: {
+                            HStack {
+                                Text(trip.startedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.besleyMedium(Font.body))
+                                    .foregroundStyle(Color.textPrimary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: Size.iconInline))
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                            .cardStyle()
                         }
-                        .cardStyle()
+                        Button { toDelete = trip } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(Color.failure)
+                                .frame(width: Size.tapTarget, height: Size.tapTarget)
+                        }
                     }
                 }
             }
@@ -45,6 +53,28 @@ struct PastTripsPage: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             DismissButton()
+        }
+        .confirmationDialog(
+            "Delete this trip? Your finds are kept",
+            isPresented: Binding(
+                get: { toDelete != nil },
+                set: { if !$0 { toDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: toDelete
+        ) {
+            trip in
+            
+            Button("Delete trip", role: .destructive) {
+                Task {
+                    if
+                        let id = trip.id,
+                        (try? await UserDatabase.shared.deleteTrip(id)) != nil
+                    {
+                        trips.removeAll { $0.id == id }
+                    }
+                }
+            }
         }
         .task {
             trips = (try? await UserDatabase.shared.fetchPastTrips()) ?? []

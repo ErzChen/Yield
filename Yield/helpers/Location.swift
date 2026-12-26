@@ -17,24 +17,9 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
         manager.distanceFilter = 3
         manager.pausesLocationUpdatesAutomatically = false
         status = manager.authorizationStatus
-        #if DEBUG
-        if let mock = Debug.mockCoordinate {
-            coordinate = mock
-            status = Debug.mockStatus
-        }
-        #endif
-    }
-    
-    private var isMocked: Bool {
-        #if DEBUG
-        return Debug.mockCoordinate != nil
-        #else
-        return false
-        #endif
     }
     
     func start() {
-        guard !isMocked else { return }
         if status == .notDetermined {
             manager.requestWhenInUseAuthorization()
         } else if status == .authorizedWhenInUse || status == .authorizedAlways {
@@ -48,17 +33,37 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
         manager.pausesLocationUpdatesAutomatically = !on
     }
     
+    func firstFix() async -> CLLocationCoordinate2D {
+        while status == .notDetermined && coordinate == nil && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        var tries = 0
+        while
+            coordinate == nil
+            && tries < 25
+            && status != .denied
+            && status != .restricted
+        {
+            try? await Task.sleep(for: .milliseconds(200))
+            tries += 1
+        }
+        let found = coordinate ?? Demo.fallback
+        coordinate = found
+        return found
+    }
+    
     // Delegate methods
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        guard !isMocked else { return }
         status = manager.authorizationStatus
         if status == .authorizedWhenInUse || status == .authorizedAlways {
             manager.startUpdatingLocation()
         }
     }
 
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard !isMocked else { return }
+    func locationManager(
+        _ manager: CLLocationManager,
+        didUpdateLocations locations: [CLLocation]
+    ) {
         if let latest = locations.last {
             coordinate = latest.coordinate
             for location in locations where

@@ -2,11 +2,13 @@ import AVFoundation
 
 @MainActor
 final class Microphone {
-    private let engine = AVAudioEngine()
+    private lazy var engine = AVAudioEngine()
     private var continuation: AsyncStream<[Float]>.Continuation?
     private var recent: RecentAudio?
     
-    func start(onLevels: @escaping @Sendable ([Float]) -> Void) async throws -> AsyncStream<[Float]> {
+    func start(
+        onLevels: @escaping @Sendable ([Float]) -> Void
+    ) async throws -> AsyncStream<[Float]> {
         guard await AVAudioApplication.requestRecordPermission() else {
             throw SoundError.badAudio
         }
@@ -52,12 +54,16 @@ final class Microphone {
     }
     
     func stop() {
+        guard let continuation else {
+            return
+        }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         if let last = recent?.leftover() {
-            continuation?.yield(last)
+            continuation.yield(last)
         }
-        continuation?.finish()
+        continuation.finish()
+        self.continuation = nil
         recent = nil
     }
 }

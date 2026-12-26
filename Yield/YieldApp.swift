@@ -2,11 +2,14 @@ import SwiftUI
 
 @main
 struct YieldApp: App {
+    @AppStorage("skipWelcome") private var skipWelcome = false
+    
     @State private var location = LocationManager()
     @State private var store = SpotStore()
     @State private var banners = BannerCenter()
     @State private var isShowingSplash = true
     @State private var widgetAction: TripAction?
+    @State private var session = 0
     
     var body: some Scene {
         WindowGroup {
@@ -14,14 +17,22 @@ struct YieldApp: App {
                 if isShowingSplash {
                     SplashScreen()
                         .onAppear {
+                            _ = Connectivity.shared
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                if !skipWelcome {
+                                    UserDatabase.useDemoDatabase()
+                                    Demo.isOn = true
+                                } else {
+                                    UserDatabase.deleteDemoDatabase()
+                                }
                                 withAnimation {
                                     isShowingSplash = false
                                 }
                             }
                         }
                 } else {
-                    RootView(widgetAction: $widgetAction)
+                    RootView(widgetAction: $widgetAction, onFinishTour: finishTour)
+                        .id(session)
                         .environment(location)
                         .environment(store)
                         .environment(banners)
@@ -30,11 +41,20 @@ struct YieldApp: App {
             .onOpenURL { widgetAction = TripAction(url: $0) }
         }
     }
+
+    private func finishTour() {
+        location.setRecording(false)
+        UserDatabase.useRealDatabase()
+        Demo.isOn = false
+        Tutorial.shared.reset()
+        store = SpotStore()
+        skipWelcome = true
+        session += 1
+        banners.show("Your log starts here", style: .info)
+    }
 }
 
 struct RootView: View {
-    @Binding var widgetAction: TripAction?
-
     @AppStorage("fieldMode") private var fieldMode = false
     @AppStorage("fieldModeOnTrips") private var fieldModeOnTrips = true
     @AppStorage("appearance") private var appearance: Appearance = .auto
@@ -47,9 +67,17 @@ struct RootView: View {
     @State private var currentTab = "Today"
     @State private var isKeyboardVisible = false
     @State private var pinRequested = false
+    @State private var walkIndex: Int? = Demo.isOn ? 0 : nil
+    
+    @Binding var widgetAction: TripAction?
+    var onFinishTour: () -> Void = {}
     
     var isFieldMode: Bool {
         return store.activeTrip != nil && fieldModeOnTrips || fieldMode
+    }
+
+    private var walkOpensMenu: Bool {
+        walkIndex.map { walkSteps[$0].opensMenu } ?? false
     }
 
     private func route(_ action: TripAction?) {
@@ -61,11 +89,28 @@ struct RootView: View {
             currentTab = "Map"
         case .open, .start, .log, .end:
             currentTab = "Trip"
-            return 
+            return
         case nil:
             return
         }
         widgetAction = nil
+    }
+
+    private func advanceWalk() {
+        guard let index = walkIndex else { return }
+        if index + 1 < walkSteps.count {
+            walkIndex = index + 1
+        } else {
+            endWalk()
+        }
+    }
+
+    private func endWalk() {
+        walkIndex = nil
+        currentTab = "Today"
+        withAnimation(Motion.panel) {
+            Tutorial.shared.isExpanded = true
+        }
     }
 
     var body: some View {
@@ -94,9 +139,16 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if walkIndex == nil {
+                    TutorialCard(onStartFresh: onFinishTour)
+                        .frame(width: 300, alignment: .trailing)
+                        .padding(Size.pagePadding)
+                }
+            }
 
             if !isKeyboardVisible {
-                NavBar(currentTab: $currentTab, onAction: {
+                NavBar(currentTab: $currentTab, forcesMenu: walkOpensMenu, onAction: {
                     title in
 
                     currentTab = title
@@ -109,6 +161,26 @@ struct RootView: View {
                 BannerView(banner: banner)
                     .padding(Size.pagePadding)
                     .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .overlayPreferenceValue(TourAnchorKey.self) {
+            anchors in
+            
+            if let index = walkIndex {
+                GeometryReader {
+                    proxy in
+                    
+                    WalkthroughOverlay(
+                        index: index,
+                        target: walkSteps[index].target
+                            .flatMap { anchors[$0] }
+                            .map { proxy[$0] },
+                        size: proxy.size,
+                        onNext: advanceWalk,
+                        onSkip: endWalk
+                    )
+                }
+                .ignoresSafeArea()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) {
@@ -140,7 +212,7 @@ struct RootView: View {
                 forKey: Reminders.tripKey
             ) as? Bool ?? true
             
-            guard store.activeTrip != nil, enabled else {
+            guard store.activeTrip != nil, enabled, !Demo.isOn else {
                 return
             }
             
@@ -151,26 +223,34 @@ struct RootView: View {
             }
         }
         .task {
-            location.onLocation = { point in
+            location.onLocation = {
+                point in
+                
                 Task { await store.addPoint(point) }
             }
             location.start()
             if !store.isLoaded {
                 await store.load()
+                if Demo.isOn {
+                    let coordinate = await location.firstFix()
+                    guard !Task.isCancelled, Demo.isOn else {
+                        return
+                    }
+                    await addSampleData(to: store, at: coordinate)
+                }
             }
-        }
-        .task(id: store.isLoaded && location.coordinate != nil) {
-            #if DEBUG
-            if Debug.loadSampleData, store.isLoaded, let coordinate = location.coordinate {
-                await addSampleData(to: store, at: coordinate)
-            }
-            #endif
         }
         .onChange(of: widgetAction, initial: true) {
             route(widgetAction)
         }
         .animation(Motion.panel, value: banners.current?.id)
         .background(Color.background)
+        .task {
+            let days = UserDefaults.standard.integer(forKey: "tripRetentionDays")
+            if !Demo.isOn && days > 0 {
+                try? await UserDatabase.shared.deleteTrips(olderThan: days)
+            }
+        }
         .environment(\.isFieldMode, isFieldMode)
         .dynamicTypeSize(isFieldMode ? DynamicTypeSize.xxLarge... : DynamicTypeSize.xSmall...)
         .preferredColorScheme(appearance.colorScheme)

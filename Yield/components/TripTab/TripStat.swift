@@ -24,10 +24,6 @@ struct TripStat<Value: View>: View {
         }
         .frame(maxWidth: .infinity)
     }
-    
-    func formatDistance(_ meters: CLLocationDistance) -> String {
-        Units.current.distance(meters)
-    }
 }
 
 func pathMeters(_ path: [CLLocationCoordinate2D]) -> CLLocationDistance {
@@ -37,6 +33,5 @@ func pathMeters(_ path: [CLLocationCoordinate2D]) -> CLLocationDistance {
 }
 
 func formatDistance(_ meters: CLLocationDistance) -> String {
-    Measurement(value: meters, unit: UnitLength.meters)
-        .formatted(.measurement(width: .abbreviated, usage: .road))
+    Units.current.distance(meters)
 }

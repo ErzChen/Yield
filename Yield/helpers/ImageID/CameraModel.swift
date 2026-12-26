@@ -29,7 +29,10 @@ final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
 @MainActor
 @Observable
 final class CameraModel {
+    static let shared = CameraModel()
+
     var isAuthorized: Bool? = nil
+    var isReady = false
     var isFlashOn = false
     var isCapturing = false
     var zoom: CGFloat = 1
@@ -38,6 +41,8 @@ final class CameraModel {
     @ObservationIgnored private let output = AVCapturePhotoOutput()
     @ObservationIgnored private let sessionQueue = DispatchQueue(label: "yield.camera.session")
     @ObservationIgnored private var activeDelegate: PhotoCaptureDelegate?
+    @ObservationIgnored let previewView = PreviewView()
+    @ObservationIgnored private var device: AVCaptureDevice?
     
     func prepare() async {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -53,17 +58,42 @@ final class CameraModel {
             return
         }
         
-        configureSession()
+        await configureSession()
+        isReady = true
     }
     
-    private func configureSession() {
-        guard session.inputs.isEmpty else {
-            return
+    private func configureSession() async {
+        let session = session
+        let output = output
+
+        device = await withCheckedContinuation {
+            (continuation: CheckedContinuation<AVCaptureDevice?, Never>) in
+
+            sessionQueue.async {
+                continuation.resume(returning: Self.configure(session, output))
+            }
         }
-        
+
+        if previewView.previewLayer.session == nil {
+            previewView.previewLayer.videoGravity = .resizeAspectFill
+            previewView.previewLayer.session = session
+        }
+    }
+
+    nonisolated private static func configure(
+        _ session: AVCaptureSession,
+        _ output: AVCapturePhotoOutput
+    ) -> AVCaptureDevice? {
+        if let input = session.inputs.first as? AVCaptureDeviceInput {
+            return input.device
+        }
+
         session.beginConfiguration()
+        defer {
+            session.commitConfiguration()
+        }
         session.sessionPreset = .photo
-        
+
         guard
             let device = AVCaptureDevice.default(
                 .builtInWideAngleCamera,
@@ -74,13 +104,12 @@ final class CameraModel {
             session.canAddInput(input),
             session.canAddOutput(output)
         else {
-            session.commitConfiguration()
-            return
+            return nil
         }
-        
+
         session.addInput(input)
         session.addOutput(output)
-        session.commitConfiguration()
+        return device
     }
     
     func start() {
@@ -104,7 +133,13 @@ final class CameraModel {
     }
     
     func capture() async -> UIImage? {
-        guard isAuthorized == true, !isCapturing else {
+        guard
+            isAuthorized == true,
+            !isCapturing,
+            let connection = output.connection(with: .video),
+            connection.isActive,
+            connection.isEnabled
+        else {
             return nil
         }
         isCapturing = true
@@ -137,7 +172,7 @@ final class CameraModel {
     }
     
     func setZoom(_ factor: CGFloat) {
-        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else {
+        guard let device else {
             return
         }
         

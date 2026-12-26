@@ -42,7 +42,7 @@ struct AlmanacCard: View {
 struct AlmanacPage: View {
     @Environment(SpotStore.self) private var store
     
-    @State private var selectedYear = Calendar.current.component(.year, from: .now)
+    @State private var selectedYear = Calendar.current.component(.year, from: Demo.now)
     @State private var visibleUpcoming = 3
     @State private var visibleSpecies = 3
     @State private var visibleMissed = 3
@@ -88,6 +88,7 @@ struct AlmanacPage: View {
             .padding(.bottom, Size.pagePadding)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .completes(.almanac)
         .scrollIndicators(.hidden)
         .background(Color.background)
         .navigationBarBackButtonHidden(true)
@@ -239,7 +240,7 @@ struct AlmanacPage: View {
     // MARK: Helpers
 
     private func missedTitle(_ year: Int) -> String {
-        year == Calendar.current.component(.year, from: .now)
+        year == Calendar.current.component(.year, from: Demo.now)
             ? "Found in \(year - 1), not yet this year"
             : "Found in \(year - 1), not in \(year)"
     }

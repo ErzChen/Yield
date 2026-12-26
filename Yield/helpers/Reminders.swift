@@ -66,14 +66,13 @@ private func seasonReminders(_ finds: [Find], _ checks: [Checked]) -> [Reminder]
             let first = group.first,
             let window = timingWindow(speciesId: speciesId, finds: group),
             window.years >= 2,
-            window.end >= window.start,
-            window.end - window.start < 180
+            (window.end - window.start + 365) % 365 < 180
         else {
             return []
         }
 
         var reminders: [Reminder] = []
-        for year in [thisYear, thisYear + 1] {
+        for year in [thisYear - 1, thisYear, thisYear + 1] {
             guard let newYear = calendar.date(
                 from: DateComponents(year: year, month: 1, day: 1)
             ) else {
@@ -92,7 +91,7 @@ private func seasonReminders(_ finds: [Find], _ checks: [Checked]) -> [Reminder]
             } || checks.contains {
                 $0.domain == first.speciesDomain && $0.day >= from
             }
-            let length = window.end - window.start
+            let length = (window.end - window.start + 365) % 365
 
             if length >= 7 && !looked {
                 reminders.append(Reminder(
@@ -161,7 +160,7 @@ enum Reminders {
         UNUserNotificationCenter.current()
             .removePendingNotificationRequests(withIdentifiers: seasonIds)
 
-        guard UserDefaults.standard.bool(forKey: seasonKey) else {
+        guard UserDefaults.standard.object(forKey: seasonKey) as? Bool ?? true else {
             return
         }
 
@@ -239,10 +238,16 @@ enum Reminders {
 
 extension SpotStore {
     func syncSeasonReminders() {
+        guard !Demo.isOn else {
+            return
+        }
         Reminders.scheduleSeason(finds: finds, checks: checks)
     }
 
     func syncTripReminders() {
+        guard !Demo.isOn else {
+            return
+        }
         Reminders.scheduleTrip(activeTrip.map {
             ($0.startedAt, lastActive($0))
         })

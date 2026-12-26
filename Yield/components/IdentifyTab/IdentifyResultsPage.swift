@@ -54,6 +54,7 @@ struct IdentifyResultsPage: View {
             .padding(.horizontal, Size.pagePadding)
             .padding(.bottom, Size.pagePadding)
         }
+        .completes(.photo)
         .scrollIndicators(.hidden)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.background)
@@ -195,7 +196,10 @@ struct IdentifyResultsPage: View {
         }
     }
 
-    private func matchRow(_ match: SpeciesMatch, isSelected: Bool) -> some View {
+    private func matchRow(
+        _ match: SpeciesMatch,
+        isSelected: Bool
+    ) -> some View {
         SpeciesRowCard(species: match.species)
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.card)

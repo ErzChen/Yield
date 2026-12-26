@@ -287,6 +287,7 @@ struct SpotPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Motion.panel, value: store.finds.count + store.checks.count)
         }
+        .completes(.spot)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.background)
         .overlay {

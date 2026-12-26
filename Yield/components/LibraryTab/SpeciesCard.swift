@@ -105,7 +105,7 @@ struct SpeciesDetailView: View {
         let low = Int((Double(season.radius * 50) * factor).rounded())
         let high = Int((Double(season.radius * 50 + 50) * factor).rounded())
 
-        var note = season.radius == 0
+        let note = season.radius == 0
             ? "Based on sightings in your area"
             : "Based on sightings within roughly \(low)–\(high) \(miles ? "mi" : "km")"
         return note
@@ -145,6 +145,7 @@ struct SpeciesDetailView: View {
             .padding(.horizontal, Size.pagePadding)
             .padding(.bottom, Size.pagePadding)
         }
+        .completes(.library)
         .background(Color.background)
         .navigationBarBackButtonHidden(true)
         .navigationDestination(item: $selectedLookalike) {

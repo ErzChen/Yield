@@ -1,4 +1,3 @@
-#if DEBUG
 import Foundation
 import CoreLocation
 
@@ -7,25 +6,6 @@ func sampleSpecies(_ name: String) async -> SpeciesSummary? {
     return results.first {
         $0.common_name.lowercased() == name.lowercased()
     }
-}
-
-func checkSample() async {
-    let names = [
-        "American Yellow Morel",
-        "Golden Chanterelle",
-        "Ostrich Fern",
-        "Snowshoe Hare",
-        "Largemouth Bass"
-    ]
-    
-    for name in names {
-        if let result = await sampleSpecies(name) {
-            print(result.id, result.common_name, result.domain)
-        } else {
-            print("missing")
-        }
-    }
-    print("sample visits:", sampleVisits.count)
 }
 
 let morel = "American Yellow Morel"
@@ -91,59 +71,77 @@ let sampleVisits: [SampleVisit] = [
 ]
 
 func addSampleData(to store: SpotStore, at coordinate: CLLocationCoordinate2D) async {
-    guard !store.spots.contains(where: { $0.name == "Sample spot" }) else {
+    guard store.spots.isEmpty else {
         return
     }
-
+    
+    let database = UserDatabase.shared
+    
     var species: [String: SpeciesSummary] = [:]
     for name in [morel, chanterelle, fern, hare, bass] {
-        if let found = await sampleSpecies(name) {
-            species[name] = found
-        }
+        species[name] = await sampleSpecies(name)
     }
 
     do {
-        let spot = try await UserDatabase.shared.addSpot("Sample spot", coordinate)
-        guard let spotId = spot.id else {
-            return
-        }
+        let forest = try await database.addSpot("Forest Trail", coordinate)
+        let river = try await database.addSpot(
+            "River Spot",
+            CLLocationCoordinate2D(
+                latitude: coordinate.latitude + 0.003,
+                longitude: coordinate.longitude + 0.002
+            )
+        )
+        
+        let calendar = Calendar.current
+        let designDay = calendar.date(from: DateComponents(
+            year: 2027,
+            month: 5,
+            day: 8
+        ))!
+        let shift = calendar.dateComponents(
+            [.day], from: designDay, to: calendar.startOfDay(for: .now)
+        ).day ?? 0
 
-        for sampleVisit in sampleVisits {
-            let date = Calendar.current.date(from: DateComponents(
-                year: sampleVisit.year,
-                month: sampleVisit.month,
-                day: sampleVisit.day,
-                hour: 9
-            ))!
-            
-            let newFinds: [NewFind] = sampleVisit.finds.compactMap{
+        for visit in sampleVisits {
+            guard
+                let spotId = visit.domains == "fish" ? river.id : forest.id,
+                let original = calendar.date(from: DateComponents(
+                    year: visit.year,
+                    month: visit.month,
+                    day: visit.day,
+                    hour: 9
+                )),
+                let date = calendar.date(byAdding: .day, value: shift, to: original)
+            else {
+                continue
+            }
+
+            let finds: [NewFind] = visit.finds.compactMap {
                 guard let summary = species[$0.name] else {
                     return nil
                 }
-                
                 return NewFind(
-                    speciesId: summary.id,
-                    speciesName: $0.name,
-                    speciesDomain: summary.domain,
-                    amount: $0.amount
+                    speciesId: summary.id, speciesName: $0.name,
+                    speciesDomain: summary.domain, amount: $0.amount
                 )
             }
-            
-            if newFinds.isEmpty {
-                try await UserDatabase.shared.addChecks(
+
+            if finds.isEmpty {
+                try await database.addChecks(
                     spotId: spotId, date: date,
-                    domains: sampleVisit.domains.split(separator: ",").map(String.init)
+                    domains: visit.domains.split(separator: ",").map(String.init)
                 )
             } else {
-                try await UserDatabase.shared.addFinds(spotId: spotId, date: date, finds: newFinds)
+                try await database.addFinds(
+                    spotId: spotId,
+                    date: date,
+                    finds: finds
+                )
             }
         }
-
     } catch {
         print("Sample data error:", error)
     }
 
     await store.load()
 }
-
-#endif

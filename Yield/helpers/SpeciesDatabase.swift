@@ -42,13 +42,13 @@ func cellId(_ coord: CLLocationCoordinate2D) -> String {
     return "\(y)_\(x)"
 }
 
-nonisolated func currentWeek(_ date: Date = .now) -> Int {
+nonisolated func currentWeek(_ date: Date = Demo.now) -> Int {
     var calendar = Calendar(identifier: .iso8601)
     calendar.timeZone = .current
     return min(max(calendar.component(.weekOfYear, from: date), 1), 52)
 }
 
-nonisolated func weeksInMonth(_ date: Date = .now) -> Set<Int> {
+nonisolated func weeksInMonth(_ date: Date = Demo.now) -> Set<Int> {
     let calendar = Calendar.current
     guard let month = calendar.dateInterval(of: .month, for: date) else {
         return [currentWeek(date)]

@@ -51,6 +51,7 @@ struct TripSummaryPage: View {
             }
 
             CustomButton("Replay") {
+                Tutorial.shared.complete(.replay)
                 animationStart = .distantFuture
                 isFinished = false
                 run += 1
@@ -94,7 +95,7 @@ struct TripSummaryPage: View {
             .count
 
         return VStack(spacing: Size.large) {
-            TripRouteMap(
+            AppRouteMap(
                 route: route,
                 progress: total > 0 ? soFar / total : progress,
                 pins: pins
