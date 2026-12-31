@@ -1,5 +1,41 @@
 import SwiftUI
 
+struct MonthStepper: View {
+    @Binding var month: Int
+
+    var body: some View {
+        HStack(spacing: Size.small) {
+            arrow("chevron.left", label: "Previous month", step: -1)
+
+            Text("Expect in \(Calendar.current.standaloneMonthSymbols[month - 1])")
+                .font(.besleyBold(Font.title))
+                .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+                .contentTransition(.opacity)
+
+            arrow("chevron.right", label: "Next month", step: 1)
+        }
+        .animation(.snappy(duration: 0.2), value: month)
+        .sensoryFeedback(.selection, trigger: month)
+    }
+
+    private func arrow(_ icon: String, label: String, step: Int) -> some View {
+        Button {
+            month = (month - 1 + step + 12) % 12 + 1
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: Size.iconInline))
+                .foregroundStyle(Color.accent)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
 struct LikelyRankingCard: View {
     var body: some View {
         NavigationLink {
@@ -29,24 +65,25 @@ struct LikelyRankingCard: View {
 
 struct LikelyRankingPage: View {
     @Environment(LocationManager.self) private var location
-
+    
     @State private var items: [LikelySpecies] = []
     @State private var isLoading = true
     @State private var selectedDomain: Domain?
     @State private var visible = 10
-
+    @State private var month = Calendar.current.component(.month, from: Demo.now)
+    
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Size.large) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Expect in \(Demo.now.formatted(.dateTime.month(.wide)))")
-                        .font(.besleyBold(Font.title))
-                        .foregroundStyle(Color.textPrimary)
-                    Text("Based on sightings in your area at this time of year")
+                VStack(spacing: 0) {
+                    MonthStepper(month: $month)
+                    Text("Based on sightings in your area for this month")
                         .font(.manropeRegular(Font.bodySmall))
                         .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
                 }
-
+                .frame(maxWidth: .infinity)
+                
                 DomainPicker(selection: $selectedDomain)
 
                 if location.coordinate == nil {
@@ -86,10 +123,10 @@ struct LikelyRankingPage: View {
         .toolbar {
             DismissButton()
         }
-        .onChange(of: selectedDomain) {
+        .onChange(of: [selectedDomain?.id.description, String(month)]) {
             visible = 10
         }
-        .task(id: location.coordinate.map { cellId($0) } ?? "none") {
+        .task(id: "\(location.coordinate.map { cellId($0) } ?? "none")-\(month)") {
             await load()
         }
     }
@@ -147,7 +184,8 @@ struct LikelyRankingPage: View {
         }
         isLoading = true
 
-        let loaded = await SpeciesDatabase.shared.fetchLikely(coordinate, weeksInMonth())
+        let targetDate = Calendar.current.date(from: DateComponents(month: month)) ?? Demo.now
+        let loaded = await SpeciesDatabase.shared.fetchLikely(coordinate, weeksInMonth(targetDate))
 
         guard !Task.isCancelled else {
             return

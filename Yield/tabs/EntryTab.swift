@@ -141,7 +141,7 @@ struct EntryTab: View {
                     }
                 }
             }
-        }
+        }  
     }
     
     // MARK: Content
